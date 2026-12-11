@@ -9,7 +9,8 @@ import type {
   PlayerView,
   ServerToClientEvents,
 } from "../shared/protocol";
-import { renderHome, renderInProgress, renderLobby, showError } from "./lobby";
+import { renderHome, renderLobby, showError } from "./lobby";
+import { renderRound } from "./round-ui";
 import { clearSavedRoom, getSavedRoom, saveRoom } from "./session";
 
 export type AppSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
@@ -30,6 +31,7 @@ export function startApp(root: HTMLElement, socket: AppSocket, token: string): v
 
   function showHome(): void {
     inRoom = false;
+    root.classList.remove("round-screen");
     renderHome(root, {
       onCreate: (name) => {
         socket.emit(EVENTS.client.createRoom, { name, token });
@@ -61,6 +63,7 @@ export function startApp(root: HTMLElement, socket: AppSocket, token: string): v
     if (me) {
       saveRoom(view.code, me.name);
     }
+    root.classList.toggle("round-screen", view.phase !== "lobby");
     if (view.phase === "lobby") {
       renderLobby(root, view, {
         onStart: () => {
@@ -68,7 +71,12 @@ export function startApp(root: HTMLElement, socket: AppSocket, token: string): v
         },
       });
     } else {
-      renderInProgress(root, view.code);
+      renderRound(root, view, {
+        onHide: (location) => socket.emit(EVENTS.client.hide, { location }),
+        onHunt: (victimId) => socket.emit(EVENTS.client.hunt, { victimId }),
+        onVote: (targetId) => socket.emit(EVENTS.client.vote, { targetId }),
+        onSkip: () => socket.emit(EVENTS.client.skip),
+      });
     }
   });
 
