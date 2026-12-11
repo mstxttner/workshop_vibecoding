@@ -238,6 +238,30 @@ describe("day panel", () => {
     button("Passer les joueurs absents").click();
     expect(handlers.onSkip).toHaveBeenCalledTimes(1);
   });
+
+  it("shows a movement hint during the day for living players only", () => {
+    const hint = "Clique sur un lieu pour te déplacer.";
+
+    renderRound(container, dayView(), handlers);
+    expect(container.textContent).toContain(hint);
+
+    renderRound(container, dayView({ yourVote: "p4", votesCast: 1 }), handlers);
+    expect(container.textContent).toContain(hint);
+
+    const deadDay = dayView({ you: makeYou("p3", "villager", false), clues: null });
+    renderRound(container, deadDay, handlers);
+    expect(container.textContent).not.toContain(hint);
+
+    for (const otherView of [
+      hidingView(),
+      huntView(),
+      huntView({ you: makeYou("p2", "villager"), hidingSpots: null }),
+      verdictView(),
+    ]) {
+      renderRound(container, otherView, handlers);
+      expect(container.textContent).not.toContain(hint);
+    }
+  });
 });
 
 describe("verdict panel", () => {
