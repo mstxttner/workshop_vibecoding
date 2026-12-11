@@ -99,3 +99,30 @@ documented in the hook.
 - Plan v1 (steps 0 and 1) was approved with "go" without a correction.
   Missing evidence: the workshop asks for at least one refused or corrected
   plan.
+
+## Network contract (2026-12-11)
+
+Red, commit `a56b896`: `tsc` fails, the shared modules do not exist. Green:
+`Tests 40 passed (40)`. Mutation check: adding `roles` to `DayView` makes
+`tsc` fail on the contract test, so the type test really guards the leak.
+
+### Fresh review (Antigravity gemini-4-neon, high, new T3 thread, read-only)
+
+Reviewer summary line: `Tests 45 passed (45)`. Nothing blocking.
+
+| Remark | Verdict | Outcome |
+|---|---|---|
+| 1. At dawn `players[].location` could leak every hiding spot | Right, the most useful remark | Day starts at seat locations (contract comment, RULES.md, AGENTS.md decision) |
+| 2. Werewolf: `hidingSpots` or `players[].location`? | Right | Settled: `hidingSpots` only; wrong "the dead" comment fixed |
+| 3. Missing refusal messages | Right | `notWerewolf`, `alreadyInRoom`, `invalidRequest` (red test first) |
+| 4. Server event named `error` may clash | Checked and rejected | `socket.io-client` v4 reserves only connect, connect_error, disconnect, disconnecting, newListener, removeListener; renaming would also break the two lots in progress |
+| 5. Tests too narrow (`isLocationId`, secret fields, event sync) | Right | Tests widened |
+| 6. Ambiguities (votes, alive at verdict, sharedWith, token resume) | Right | One comment per field |
+| Suggestions: dawn/day merge, final hiding pick, `bodyLocation` on verdict, token storage, Node types 22 | Right | Done |
+| Suggestions: error key, split HuntView, `canSkip` only where useful | Fair, declined | Keep the contract simple to read |
+| Suggestion: a skip in the hunt reveals a disconnected werewolf | Right | Accepted side effect, written in RULES.md |
+
+Score: 6 main remarks, 5 right, 1 rejected after checking the library code.
+
+Red after the widened tests: `tsc` errors on the three messages and
+`bodyLocation`, `Tests 1 failed | 8 passed (9)`. Green: `Tests 49 passed (49)`.

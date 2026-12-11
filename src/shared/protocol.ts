@@ -4,8 +4,11 @@
 // - a browser only sends intentions (the client events below);
 // - the server answers with one message only: `view`, the full state THIS
 //   player is allowed to see, rebuilt and sent again after every change;
-// - anything hidden (roles, hiding spots, clues, who voted for whom) is
-//   absent from the view types until the verdict, not just left empty.
+// - anything hidden (roles, other hiding spots, other clues, who voted for
+//   whom) is absent from the view types until the verdict; the only
+//   exception is HuntView.hidingSpots, typed but null for villagers.
+// - "day" covers both the dawn (body and private clues) and the vote:
+//   nothing in the rules ends the dawn on its own.
 
 import type { LocationId } from "./locations";
 
@@ -43,8 +46,14 @@ export interface PublicPlayer {
   connected: boolean;
   alive: boolean;
   isHost: boolean;
-  // Where the character stands. null when this player may not see it
-  // (everyone except yourself during the night).
+  // Where the character stands:
+  // - lobby: the seat's starting location (seat 1 well, seat 2 forge...);
+  // - hiding and hunt: null for everyone except yourself, werewolf
+  //   included (the werewolf reads HuntView.hidingSpots instead);
+  // - day: living players start back at their seat location (never at
+  //   their hiding spot, which stays secret), then move; the victim lies
+  //   at bodyLocation;
+  // - verdict: same as the end of the day.
   location: LocationId | null;
 }
 
@@ -74,20 +83,25 @@ export interface LobbyView extends BaseView {
 
 export interface HidingView extends BaseView {
   phase: "hiding";
-  yourHidingSpot: LocationId | null; // null until you pick
+  // null until you pick. The pick is final (MESSAGES.alreadyDone on a second
+  // try) and you.location moves to it at once.
+  yourHidingSpot: LocationId | null;
   hiddenCount: number; // how many players have picked
 }
 
 export interface HuntView extends BaseView {
   phase: "hunt";
-  // Only the werewolf gets the hiding spots; villagers and the dead get null.
+  // Only the werewolf gets the hiding spots; villagers get null.
+  // Nobody is dead yet during the hunt.
   hidingSpots: { playerId: PlayerId; location: LocationId }[] | null;
 }
 
 // Private clues of one surviving player (RULES.md, "Dawn: the clues").
+// For the werewolf, sawLeave and witnessed are always null.
 export interface Clues {
   yourHidingSpot: LocationId;
-  sharedWith: PlayerId[]; // others at your location when night fell
+  // Everyone else at your location when night fell, the victim included.
+  sharedWith: PlayerId[];
   sawLeave: PlayerId | null; // the werewolf, if you saw them leave
   witnessed: PlayerId | null; // the werewolf, if you saw the murder
 }
@@ -98,7 +112,7 @@ export interface DayView extends BaseView {
   bodyLocation: LocationId;
   clues: Clues | null; // null for the dead player
   votesCast: number;
-  votersTotal: number;
+  votersTotal: number; // living players: 3
   yourVote: PlayerId | null;
 }
 
@@ -107,11 +121,15 @@ export type Outcome = "villagers" | "werewolf" | "draw";
 export interface VerdictView extends BaseView {
   phase: "verdict";
   outcome: Outcome;
-  eliminatedId: PlayerId | null; // null on a draw
+  // The voted-out player. Their PublicPlayer.alive stays true: only the
+  // night victim is dead. null on a draw.
+  eliminatedId: PlayerId | null;
   victimId: PlayerId;
+  bodyLocation: LocationId;
   roles: { playerId: PlayerId; role: Role }[];
   nightLocations: { playerId: PlayerId; location: LocationId }[];
-  votes: { voterId: PlayerId; targetId: PlayerId | null }[]; // null = abstention
+  // One entry per living voter (3), never for the victim. null = abstention.
+  votes: { voterId: PlayerId; targetId: PlayerId | null }[];
 }
 
 export type PlayerView = LobbyView | HidingView | HuntView | DayView | VerdictView;
@@ -126,7 +144,9 @@ export interface CreateRoomPayload {
 export interface JoinRoomPayload {
   code: string;
   name: string;
-  token: string; // same token as before = resume your seat
+  // Same token as a seat in this room = resume that seat: name is ignored,
+  // and a socket still attached to that seat is replaced by the new one.
+  token: string;
 }
 
 export interface ClientToServerEvents {

@@ -4,20 +4,28 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "dev": "vite",
     "test": "tsc -p . && vitest run",
     "prepare": "git config core.hooksPath .githooks",
     "typecheck": "tsc -p ."
   },
   "devDependencies": {
-    "@types/node": "^26.6.12",
+    "@types/node": "^22.20.8",
     "jsdom": "^31.2.0",
     "typescript": "^7.0.2",
+    "vite": "^8.4.2",
     "vitest": "^5.1.2"
   },
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.22.2"
   },
   "dependencies": {
+    "socket.io": "^4.8.4",
     "socket.io-client": "^4.8.4"
+  },
+  "overrides": {
+    "engine.io-client": {
+      "ws": "8.23.2"
+    }
   }
 }

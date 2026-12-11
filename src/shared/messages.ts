@@ -15,6 +15,10 @@ export const MESSAGES = {
   invalidVictim: "Cette victime n'est pas possible.",
   invalidVote: "Ce vote n'est pas possible.",
   cannotSkip: "Impossible de passer : un joueur connecté doit encore agir.",
+  notWerewolf: "Seul le loup-garou peut chasser.",
+  alreadyInRoom: "Tu es déjà dans une salle.",
+  invalidRequest: "Demande invalide.",
+  seatTaken: "Ta place a été reprise dans un autre onglet.",
 } as const;
 
 export type MessageKey = keyof typeof MESSAGES;
