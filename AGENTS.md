@@ -135,3 +135,36 @@ during the night; Dario learns he was alone.
 | Dawn | victim, body location, own clues | same as a villager | victim, body location |
 | Day | everyone's position, vote count | same | same, cannot vote |
 | Verdict | everything | everything | everything |
+
+## Technical constraints
+
+- Language: TypeScript everywhere, Node.js 22 or newer (developed on 26).
+- Allowed libraries: `socket.io` and `socket.io-client` (rooms, reconnection),
+  `three` (3D), `vite` (client dev server and build), `vitest` (tests),
+  `typescript`, `tsx` (run the server in dev). Ask before adding any other
+  dependency and check its licence.
+- Layout: `src/shared/` (network contract and types, imported by both sides),
+  `src/server/` (rules and sockets), `src/client/` (UI and 3D scene),
+  `tests/`.
+- The game rules live in plain functions with no socket code, so they are
+  tested directly. Each player's payload is built by one function per player
+  (`viewFor(player)`) so the hidden-information tests have one place to check.
+- Data: all room state in server memory, nothing written to disk. Player names
+  are free display names; tests and examples use fictional names only
+  (Alice, Bruno, Chloe, Dario, Emma).
+- Remote play: local first (four browser tabs). At step 4, expose the local
+  server through a temporary free tunnel (no account, no secret) and test from
+  two devices.
+- Run the game: `npm run dev`
+- Run all tests (must pass before any PR): `npm test`
+
+## Style
+
+- Code, comments, commits and docs in English; every text shown to players in
+  French.
+- Simple, readable code that a student can explain: plain functions and
+  objects, no clever abstractions, no class hierarchies unless needed.
+- Never fail silently: a refused action gets a clear message for the player.
+- Visual style: low-poly night village built from primitives (boxes, cones,
+  cylinders), a dark blue palette, a few warm point lights. Decor and
+  animations are the first thing to cut when time is short.
