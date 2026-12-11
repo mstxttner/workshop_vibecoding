@@ -79,7 +79,7 @@ function renderHiding(container: HTMLElement, view: HidingView, handlers: RoundH
   if (view.yourHidingSpot !== null) {
     container.append(paragraph(`Tu te caches : ${LOCATION_LABELS[view.yourHidingSpot]}.`));
   }
-  container.append(paragraph(`${view.hiddenCount}/4 joueurs cachés`, "progress"));
+  container.append(paragraph(`${view.hiddenCount}/${view.players.length} joueurs cachés`, "progress"));
 }
 
 function renderHunt(container: HTMLElement, view: HuntView, handlers: RoundHandlers): void {
@@ -142,6 +142,10 @@ function renderDay(
       clues.append(element("li", "clue", sentence));
     }
     container.append(clues);
+  }
+
+  if (view.votersTotal + 1 > 8) {
+    container.append(paragraph("Survole ou touche un personnage pour afficher son nom.", "hint"));
   }
 
   let stopCountdown: StopCountdown | undefined;

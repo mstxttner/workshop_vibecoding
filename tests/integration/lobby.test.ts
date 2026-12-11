@@ -96,6 +96,7 @@ describe("Socket.IO lobby", () => {
 
     for (const [index, view] of views.entries()) {
       expect(view.code).toBe(code);
+      expect(view.maxPlayers).toBe(4);
       expect(view.players.map(({ name, seat }) => [name, seat])).toEqual([
         ["Alice", 1], ["Bruno", 2], ["Chloe", 3], ["Dario", 4],
       ]);
@@ -225,5 +226,96 @@ describe("Socket.IO lobby", () => {
     const reply = Promise.race([nextLobby(visitor), nextError(visitor)]);
     visitor.emit(EVENTS.client.joinRoom, { code, ...emma });
     expect(await reply).toMatchObject({ players: [{ id: "p1" }, { id: "p2" }] });
+  });
+
+  it("refuses invalid lobby capacities on room:create with a clear French message", async () => {
+    const client = await connect();
+    const send = client.emit.bind(client) as (event: string, payload?: unknown) => void;
+
+    for (const badCapacity of [0, -4, 3, 33, 4.5, "8", null]) {
+      const error = nextError(client);
+      send(EVENTS.client.createRoom, { ...alice, maxPlayers: badCapacity });
+      expect(await error).toEqual({ message: MESSAGES.invalidCapacity });
+    }
+  });
+
+  it("supports a configurable 6-player lobby, host transfer and Salle complète (6/6)", async () => {
+    const sockets = await Promise.all(Array.from({ length: 7 }, () => connect()));
+    const [host, ...rest] = sockets;
+
+    const createdView = nextLobby(host);
+    host.emit(EVENTS.client.createRoom, { ...alice, maxPlayers: 6 });
+    const initial = await createdView;
+    expect(initial.maxPlayers).toBe(6);
+    expect(initial.canStart).toBe(false);
+
+    for (let i = 0; i < 4; i += 1) {
+      const joined = nextLobby(rest[i], i + 2);
+      rest[i].emit(EVENTS.client.joinRoom, { code: initial.code, name: `Joueur ${i + 2}`, token: `tok-6-${i + 2}` });
+      const view = await joined;
+      expect(view.maxPlayers).toBe(6);
+      expect(view.canStart).toBe(false);
+    }
+
+    const fullViews = Promise.all(sockets.slice(0, 6).map((client) => nextLobby(client, 6)));
+    rest[4].emit(EVENTS.client.joinRoom, { code: initial.code, name: "Joueur 6", token: "tok-6-6" });
+    const views = await fullViews;
+
+    for (const [index, view] of views.entries()) {
+      expect(view.maxPlayers).toBe(6);
+      expect(view.players).toHaveLength(6);
+      expect(view.canStart).toBe(index === 0);
+    }
+
+    const fullError = nextError(rest[5]);
+    rest[5].emit(EVENTS.client.joinRoom, { code: initial.code, name: "Joueur 7", token: "tok-6-7" });
+    expect(await fullError).toEqual({ message: "Salle complète (6/6)" });
+
+    // Host leaves -> seat 2 becomes host and cannot start until seat 1 is refilled.
+    const nextHostView = nextLobby(rest[0], 5);
+    host.disconnect();
+    const promoted = await nextHostView;
+    expect(promoted.maxPlayers).toBe(6);
+    expect(promoted.players.find((p) => p.id === "p2")?.isHost).toBe(true);
+    expect(promoted.canStart).toBe(false);
+
+    const refilled = nextLobby(rest[0], 6);
+    rest[5].emit(EVENTS.client.joinRoom, { code: initial.code, name: "Joueur 7", token: "tok-6-7" });
+    expect((await refilled).canStart).toBe(true);
+  });
+
+  it("accepts 32 distinct clients in one lobby and refuses the 33rd with Salle complète (32/32)", async () => {
+    const sockets = await Promise.all(Array.from({ length: 33 }, () => connect()));
+    const [host, ...others] = sockets;
+
+    const createdView = nextLobby(host);
+    host.emit(EVENTS.client.createRoom, { name: "Joueur 1", token: "tok-32-1", maxPlayers: 32 });
+    const { code } = await createdView;
+
+    for (let i = 0; i < 30; i += 1) {
+      const joined = nextLobby(others[i], i + 2);
+      others[i].emit(EVENTS.client.joinRoom, {
+        code,
+        name: `Joueur ${i + 2}`,
+        token: `tok-32-${i + 2}`,
+      });
+      await joined;
+    }
+
+    const fullHostView = nextLobby(host, 32);
+    const lastJoinerView = nextLobby(others[30], 32);
+    others[30].emit(EVENTS.client.joinRoom, { code, name: "Joueur 32", token: "tok-32-32" });
+    const [hostView, lastView] = await Promise.all([fullHostView, lastJoinerView]);
+
+    expect(hostView.maxPlayers).toBe(32);
+    expect(hostView.players).toHaveLength(32);
+    expect(hostView.canStart).toBe(true);
+    expect(lastView.maxPlayers).toBe(32);
+    expect(lastView.you.id).toBe("p32");
+    expect(lastView.canStart).toBe(false);
+
+    const error = nextError(others[31]);
+    others[31].emit(EVENTS.client.joinRoom, { code, name: "Joueur 33", token: "tok-32-33" });
+    expect(await error).toEqual({ message: "Salle complète (32/32)" });
   });
 });

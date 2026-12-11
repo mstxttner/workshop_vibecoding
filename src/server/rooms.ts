@@ -1,14 +1,12 @@
-import { LOCATION_IDS } from "../shared/locations";
-import { MESSAGES } from "../shared/messages";
+import { locationForSeat } from "../shared/locations";
+import { MESSAGES, roomFullMessage } from "../shared/messages";
+import { DEFAULT_MAX_PLAYERS, isValidMaxPlayers } from "../shared/protocol";
 import type { LobbyView, PlayerId } from "../shared/protocol";
 import type { Round } from "./round";
 
-const SEAT_NUMBERS = [1, 2, 3, 4] as const;
-type SeatNumber = (typeof SEAT_NUMBERS)[number];
-
 interface Seat {
   id: PlayerId;
-  seat: SeatNumber;
+  seat: number;
   name: string;
   token: string;
   connected: boolean;
@@ -16,6 +14,7 @@ interface Seat {
 
 export interface Room {
   code: string;
+  maxPlayers: number;
   hostId: PlayerId | null;
   readonly phase: "lobby" | Round["phase"];
   round: Round | null;
@@ -36,14 +35,23 @@ export function isValidName(name: unknown): name is string {
   return length >= 1 && length <= 16;
 }
 
-function makeSeat(seat: SeatNumber, name: string, token: string): Seat {
+function makeSeat(seat: number, name: string, token: string): Seat {
   return { id: `p${seat}`, seat, name: name.trim(), token, connected: true };
 }
 
-export function createRoom(code: string, name: string, token: string): Room {
+export function createRoom(
+  code: string,
+  name: string,
+  token: string,
+  maxPlayers: number = DEFAULT_MAX_PLAYERS,
+): Room {
+  if (!isValidMaxPlayers(maxPlayers)) {
+    throw new Error("Invalid room capacity.");
+  }
   const host = makeSeat(1, name, token);
   return {
     code,
+    maxPlayers,
     hostId: host.id,
     round: null,
     seats: [host],
@@ -61,15 +69,21 @@ export function joinRoom(room: Room, name: string, token: string): JoinResult {
     return { ok: true, playerId: returning.id };
   }
   if (room.round) {
-    return { ok: false, message: MESSAGES.roomFull };
+    return { ok: false, message: roomFullMessage(room.maxPlayers) };
   }
   if (!isValidName(name)) {
     return { ok: false, message: MESSAGES.nameRequired };
   }
 
-  const freeSeat = SEAT_NUMBERS.find((number) => !room.seats.some((seat) => seat.seat === number));
+  let freeSeat: number | undefined;
+  for (let number = 1; number <= room.maxPlayers; number += 1) {
+    if (!room.seats.some((seat) => seat.seat === number)) {
+      freeSeat = number;
+      break;
+    }
+  }
   if (freeSeat === undefined) {
-    return { ok: false, message: MESSAGES.roomFull };
+    return { ok: false, message: roomFullMessage(room.maxPlayers) };
   }
 
   const seat = makeSeat(freeSeat, name, token);
@@ -106,7 +120,8 @@ export function lobbyView(room: Room, playerId: PlayerId): LobbyView {
   return {
     code: room.code,
     phase: "lobby",
-    you: { id: you.id, role: null, alive: true, location: LOCATION_IDS[you.seat - 1] },
+    maxPlayers: room.maxPlayers,
+    you: { id: you.id, role: null, alive: true, location: locationForSeat(you.seat) },
     players: room.seats.map((seat) => ({
       id: seat.id,
       seat: seat.seat,
@@ -114,9 +129,9 @@ export function lobbyView(room: Room, playerId: PlayerId): LobbyView {
       connected: seat.connected,
       alive: true,
       isHost: seat.id === room.hostId,
-      location: LOCATION_IDS[seat.seat - 1],
+      location: locationForSeat(seat.seat),
     })),
-    canStart: you.id === room.hostId && room.seats.length === SEAT_NUMBERS.length,
+    canStart: you.id === room.hostId && room.seats.length === room.maxPlayers,
     canSkip: false,
   };
 }

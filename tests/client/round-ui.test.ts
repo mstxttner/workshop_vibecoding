@@ -195,6 +195,20 @@ describe("hiding panel", () => {
     expect(container.textContent).toContain("3/4 joueurs cachés");
   });
 
+  it("scales hiding progress to the configured number of players", () => {
+    const players10: PublicPlayer[] = Array.from({ length: 10 }, (_, index) => ({
+      id: `p${index + 1}`,
+      name: `Joueur ${index + 1}`,
+      seat: index + 1,
+      connected: true,
+      alive: true,
+      isHost: index === 0,
+      location: null,
+    }));
+    renderRound(container, hidingView({ players: players10, hiddenCount: 7 }), handlers);
+    expect(container.textContent).toContain("7/10 joueurs cachés");
+  });
+
   it("disables the buttons once you have picked", () => {
     renderRound(container, hidingView({ yourHidingSpot: "chapel" }), handlers);
     expect(container.textContent).toContain("Tu te caches : Chapelle.");

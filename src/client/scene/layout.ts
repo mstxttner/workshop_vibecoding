@@ -4,6 +4,7 @@
 
 import { LOCATION_IDS, type LocationId } from "../../shared/locations";
 import type { Phase, PlayerId, PlayerView } from "../../shared/protocol";
+import { playerName } from "../texts";
 
 export interface Vec3 {
   x: number;
@@ -46,13 +47,19 @@ const LOCATION_POSITIONS: Record<LocationId, Vec3> = {
   mill: { x: 0, y: 0, z: -4.8 },
 };
 
-// Offsets around a landmark for living characters, placed toward the camera (+z)
-// and sides so up to four figures never overlap each other or hide behind a building.
+// Offsets around a landmark for living characters:
+// - 0..3 sit toward the camera (+z) and sides for classic 4-player clarity;
+// - 4..7 wrap around the back/sides so an 8-per-location 32-player spawn never
+//   collides with neighboring landmarks or the central plaza.
 const SLOT_OFFSETS: readonly Vec3[] = [
   { x: -1.3, y: 0, z: 1.55 },
   { x: 1.3, y: 0, z: 1.55 },
   { x: -2.05, y: 0, z: 0.35 },
   { x: 2.05, y: 0, z: 0.35 },
+  { x: -1.75, y: 0, z: -1.15 },
+  { x: 1.75, y: 0, z: -1.15 },
+  { x: -0.75, y: 0, z: -2.0 },
+  { x: 0.75, y: 0, z: -2.0 },
 ];
 
 // Dedicated fixed slot for the victim's body in front of the landmark so it
@@ -82,12 +89,16 @@ export const CHARACTER_LABEL_SIZE = { width: 1.85, height: 0.45 } as const;
 const STANDING_LABEL_Y = 1.65;
 const BODY_LABEL_Y = 0.72;
 
-// Fixed high-contrast colours per seat (1 to 4) on a dark blue square.
+// Fixed high-contrast colours per seat on a dark blue square (1..4 preserved).
 export const SEAT_COLORS: readonly number[] = [
   0xe6a23c, // seat 1: warm amber
   0x4ecdc4, // seat 2: teal
   0xe86a7b, // seat 3: coral
   0xa78bfa, // seat 4: lavender
+  0x60a5fa, // seat 5: sky blue
+  0x84cc16, // seat 6: lime green
+  0xf472b6, // seat 7: pink
+  0x22d3ee, // seat 8: cyan
 ];
 
 export const VICTIM_COLOR = 0x737d8c;
@@ -138,11 +149,20 @@ export function slotOffset(offsetIndex: number): Vec3 {
     const offset = SLOT_OFFSETS[offsetIndex];
     return { x: offset.x, y: offset.y, z: offset.z };
   }
-  const angle = (offsetIndex * Math.PI) / 3;
+  // Concentric outer rings so up to 32 players at a single location never overlap.
+  let remaining = offsetIndex - SLOT_OFFSETS.length;
+  let ringSlots = 12;
+  let radius = 2.95;
+  while (remaining >= ringSlots) {
+    remaining -= ringSlots;
+    ringSlots += 4;
+    radius += 0.9;
+  }
+  const angle = ((remaining + 0.5) / ringSlots) * Math.PI * 2 + Math.PI / 2;
   return {
-    x: Number((Math.cos(angle) * 2.5).toFixed(2)),
+    x: Number((Math.cos(angle) * radius).toFixed(2)),
     y: 0,
-    z: Number((Math.sin(angle) * 2.5).toFixed(2)),
+    z: Number((Math.sin(angle) * radius).toFixed(2)),
   };
 }
 
@@ -157,8 +177,13 @@ export function characterPosition(location: LocationId, offsetIndex: number): Ve
 }
 
 // Local offset of a character's floating name label above its ground position.
-export function labelOffset(lying: boolean): Vec3 {
-  return { x: 0, y: lying ? BODY_LABEL_Y : STANDING_LABEL_Y, z: 0 };
+// Stagger heights slightly on crowded back/outer slots so adjacent labels stay readable.
+export function labelOffset(lying: boolean, offsetIndex = 0): Vec3 {
+  if (lying) {
+    return { x: 0, y: BODY_LABEL_Y, z: 0 };
+  }
+  const y = offsetIndex >= 4 && offsetIndex % 2 === 1 ? STANDING_LABEL_Y + 0.42 : STANDING_LABEL_Y;
+  return { x: 0, y, z: 0 };
 }
 
 // World position of a character's floating name label.
@@ -166,7 +191,7 @@ export function labelPosition(
   slot: Pick<CharacterSlot, "location" | "offsetIndex" | "lying">,
 ): Vec3 {
   const pos = characterPosition(slot.location, slot.offsetIndex);
-  const offset = labelOffset(slot.lying);
+  const offset = labelOffset(slot.lying, slot.offsetIndex);
   return {
     x: pos.x + offset.x,
     y: pos.y + offset.y,
@@ -214,7 +239,7 @@ export function characterSlots(view: PlayerView): CharacterSlot[] {
 
     slots.push({
       playerId: player.id,
-      name: player.name,
+      name: playerName(view.players, player.id),
       seat: player.seat,
       connected: player.connected,
       location,
@@ -246,6 +271,16 @@ export function resolveHitLocation(
   return slot ? slot.location : null;
 }
 
+export function characterLabelIds(
+  slots: CharacterSlot[], focusedPlayerId: PlayerId | null,
+): Set<PlayerId> {
+  if (slots.length <= 8) return new Set(slots.map((slot) => slot.playerId));
+  const selected = slots.find((slot) => slot.playerId === focusedPlayerId)
+    ?? slots.find((slot) => slot.lying)
+    ?? slots.find((slot) => slot.isYou);
+  return new Set(selected ? [selected.playerId] : []);
+}
+
 interface FramingTarget {
   x: number;
   y: number;
@@ -255,10 +290,15 @@ interface FramingTarget {
 }
 
 // Collect every landmark, character slot, and floating label that must stay
-// inside the camera frustum.
-function buildFramingTargets(): FramingTarget[] {
+// inside the camera frustum for the given per-location slot count.
+function buildFramingTargets(maxSlotsPerLocation = 4): FramingTarget[] {
   const targets: FramingTarget[] = [];
-  const slotIndices = [0, 1, 2, 3, BODY_SLOT_INDEX];
+  const slotCount = Math.max(4, maxSlotsPerLocation);
+  const slotIndices: number[] = [];
+  for (let i = 0; i < slotCount; i += 1) {
+    slotIndices.push(i);
+  }
+  slotIndices.push(BODY_SLOT_INDEX);
 
   for (const id of LOCATION_IDS) {
     const loc = LOCATION_POSITIONS[id];
@@ -278,7 +318,7 @@ function buildFramingTargets(): FramingTarget[] {
       halfWidth: LANDMARK_LABEL_MAX_SIZE.width / 2,
       halfHeight: LANDMARK_LABEL_MAX_SIZE.height / 2,
     });
-    // Every character slot (living 0..3 plus fixed body slot) and its label
+    // Every active character slot plus the fixed body slot and their labels
     for (const offsetIndex of slotIndices) {
       const lying = offsetIndex === BODY_SLOT_INDEX;
       const pos = characterPosition(id, offsetIndex);
@@ -303,12 +343,16 @@ function buildFramingTargets(): FramingTarget[] {
   return targets;
 }
 
-const FRAMING_TARGETS = buildFramingTargets();
+const DEFAULT_FRAMING_TARGETS = buildFramingTargets(4);
 
 // Compute the camera orbit distance needed so every landmark, character slot,
 // and label fits both the width and height of the given viewport across the
 // full orbit sway.
-export function cameraDistanceForViewport(width: number, height: number): number {
+export function cameraDistanceForViewport(
+  width: number,
+  height: number,
+  maxSlotsPerLocation = 4,
+): number {
   const safeW = Math.max(width, 1);
   const safeH = Math.max(height, 1);
   const aspect = safeW / safeH;
@@ -320,6 +364,8 @@ export function cameraDistanceForViewport(width: number, height: number): number
   const cosE = Math.cos(CAMERA_ELEVATION_RAD);
   const sinE = Math.sin(CAMERA_ELEVATION_RAD);
   const sways = [-CAMERA_MAX_SWAY_RAD, 0, CAMERA_MAX_SWAY_RAD];
+  const framingTargets =
+    maxSlotsPerLocation <= 4 ? DEFAULT_FRAMING_TARGETS : buildFramingTargets(maxSlotsPerLocation);
 
   let required = 0;
   for (const sway of sways) {
@@ -337,7 +383,7 @@ export function cameraDistanceForViewport(width: number, height: number): number
     const uy = cosE;
     const uz = -sinE * cosS;
 
-    for (const item of FRAMING_TARGETS) {
+    for (const item of framingTargets) {
       const vx = item.x - CAMERA_LOOK_TARGET.x;
       const vy = item.y - CAMERA_LOOK_TARGET.y;
       const vz = item.z - CAMERA_LOOK_TARGET.z;

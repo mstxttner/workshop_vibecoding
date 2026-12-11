@@ -2,8 +2,8 @@ import type { Server as HttpServer } from "node:http";
 import type { Http2SecureServer } from "node:http2";
 import { Server } from "socket.io";
 import type { Socket } from "socket.io";
-import { MESSAGES } from "../shared/messages";
-import { EVENTS } from "../shared/protocol";
+import { MESSAGES, needPlayersMessage } from "../shared/messages";
+import { DEFAULT_MAX_PLAYERS, EVENTS, isValidMaxPlayers } from "../shared/protocol";
 import type { ClientToServerEvents, PlayerId, ServerToClientEvents } from "../shared/protocol";
 import {
   createRoom, disconnectRoundSeat, isValidName, joinRoom, leaveRoom, lobbyView, makeRoomCode, ROOM_CODE_LIMIT,
@@ -132,7 +132,7 @@ export function attachGame(httpServer: HttpServer | Http2SecureServer, now = Dat
 
   io.on("connection", (socket) => {
     socket.on(EVENTS.client.createRoom, (payload) => {
-      const { name, token } = payload ?? {};
+      const { name, token, maxPlayers } = payload ?? {};
       if (!isValidName(name)) {
         socket.emit(EVENTS.server.error, { message: MESSAGES.nameRequired });
         return;
@@ -141,9 +141,14 @@ export function attachGame(httpServer: HttpServer | Http2SecureServer, now = Dat
         socket.emit(EVENTS.server.error, { message: MESSAGES.invalidRequest });
         return;
       }
+      const capacity = maxPlayers === undefined ? DEFAULT_MAX_PLAYERS : maxPlayers;
+      if (!isValidMaxPlayers(capacity)) {
+        socket.emit(EVENTS.server.error, { message: MESSAGES.invalidCapacity });
+        return;
+      }
 
       const code = makeRoomCode(Math.random, new Set(rooms.keys()));
-      const room = createRoom(code, name, token);
+      const room = createRoom(code, name, token, capacity);
       const gameRoom: GameRoom = { room, sockets: new Map() };
       rooms.set(code, gameRoom);
       occupySeat(socket, gameRoom, room.seats[0].id);
@@ -188,8 +193,8 @@ export function attachGame(httpServer: HttpServer | Http2SecureServer, now = Dat
         socket.emit(EVENTS.server.error, { message: MESSAGES.notHost });
         return;
       }
-      if (room.seats.length !== 4) {
-        socket.emit(EVENTS.server.error, { message: MESSAGES.needFourPlayers });
+      if (room.seats.length !== room.maxPlayers) {
+        socket.emit(EVENTS.server.error, { message: needPlayersMessage(room.maxPlayers) });
         return;
       }
 

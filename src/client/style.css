@@ -256,6 +256,12 @@ input:focus {
   gap: 0.6rem;
 }
 
+.seats-large {
+  max-height: 22rem;
+  overflow-y: auto;
+  padding-right: 0.25rem;
+}
+
 .seat {
   display: flex;
   align-items: center;

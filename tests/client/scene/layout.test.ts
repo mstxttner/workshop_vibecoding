@@ -17,6 +17,7 @@ import {
   CHARACTER_LABEL_SIZE,
   cameraDistanceForViewport,
   characterPosition,
+  characterLabelIds,
   characterSlots,
   labelPosition,
   lightingFor,
@@ -181,6 +182,7 @@ describe("scene layout", () => {
     const lobbyView: LobbyView = {
       phase: "lobby",
       code: "ABCD",
+      maxPlayers: 4,
       you: { id: "p1", role: null, alive: true, location: "well" },
       players: makePlayers(["well", "well", "well", "well"]),
       canSkip: false,
@@ -330,6 +332,7 @@ describe("scene layout", () => {
     const wellLobby: LobbyView = {
       phase: "lobby",
       code: "ABCD",
+      maxPlayers: 4,
       you: { id: "p1", role: null, alive: true, location: "well" },
       players: makePlayers(["well", "well", "well", "well"]),
       canSkip: false,
@@ -438,5 +441,83 @@ describe("scene layout", () => {
         }
       }
     }
+  });
+
+  it("places 32 players across the four locations or all at one location with distinct positions and disambiguated labels", () => {
+    const players32: PublicPlayer[] = Array.from({ length: 32 }, (_, index) => ({
+      id: `p${index + 1}`,
+      name: index < 2 ? "Alice" : `Joueur ${index + 1}`,
+      seat: index + 1,
+      connected: true,
+      alive: index !== 31,
+      isHost: index === 0,
+      location: LOCATION_IDS[index % LOCATION_IDS.length],
+    }));
+
+    const spreadDay: DayView = {
+      phase: "day",
+      code: "BIGR",
+      you: { id: "p1", role: "villager", alive: true, location: "well" },
+      players: players32,
+      canSkip: false,
+      victimId: "p32",
+      bodyLocation: "mill",
+      clues: null,
+      voteDelayMs: 0,
+      votesCast: 0,
+      votersTotal: 31,
+      yourVote: null,
+    };
+
+    const spreadSlots = characterSlots(spreadDay);
+    expect(spreadSlots).toHaveLength(32);
+    expect(characterLabelIds(spreadSlots, null)).toEqual(new Set(["p32"]));
+    expect(characterLabelIds(spreadSlots, "p15")).toEqual(new Set(["p15"]));
+    expect(characterLabelIds(spreadSlots, "p33")).toEqual(new Set(["p32"]));
+    expect(characterLabelIds(spreadSlots.slice(0, 4), null)).toEqual(new Set(["p1", "p2", "p3", "p4"]));
+    // Duplicate names remain usable in 3D labels via seat disambiguation.
+    expect(spreadSlots.find((s) => s.playerId === "p1")?.name).toBe("Alice (place 1)");
+    expect(spreadSlots.find((s) => s.playerId === "p2")?.name).toBe("Alice (place 2)");
+    expect(spreadSlots.find((s) => s.playerId === "p3")?.name).toBe("Joueur 3");
+
+    const spreadPositions = spreadSlots.map((s) => characterPosition(s.location, s.offsetIndex));
+    expect(new Set(spreadPositions.map((p) => `${p.x},${p.y},${p.z}`)).size).toBe(32);
+
+    // Every pair at spawn (8 per location) stays well clear of overlapping.
+    for (let i = 0; i < spreadPositions.length; i += 1) {
+      for (let j = i + 1; j < spreadPositions.length; j += 1) {
+        const dist = Math.hypot(
+          spreadPositions[i].x - spreadPositions[j].x,
+          spreadPositions[i].z - spreadPositions[j].z,
+        );
+        expect(dist).toBeGreaterThanOrEqual(0.95);
+      }
+    }
+
+    // Even when all 32 players gather at the same single landmark (31 living + 1 body),
+    // every character gets a distinct, non-overlapping coordinate.
+    const crowdedDay: DayView = {
+      ...spreadDay,
+      bodyLocation: "well",
+      players: players32.map((player) => ({ ...player, location: "well" as const })),
+    };
+    const crowdedSlots = characterSlots(crowdedDay);
+    expect(crowdedSlots).toHaveLength(32);
+    const crowdedPositions = crowdedSlots.map((s) => characterPosition(s.location, s.offsetIndex));
+    expect(new Set(crowdedPositions.map((p) => `${p.x},${p.y},${p.z}`)).size).toBe(32);
+    for (let i = 0; i < crowdedPositions.length; i += 1) {
+      for (let j = i + 1; j < crowdedPositions.length; j += 1) {
+        const dist = Math.hypot(
+          crowdedPositions[i].x - crowdedPositions[j].x,
+          crowdedPositions[i].z - crowdedPositions[j].z,
+        );
+        expect(dist).toBeGreaterThanOrEqual(0.75);
+      }
+    }
+
+    // Camera distance expands smoothly to frame 8-per-location (32-player spawn) as well.
+    const dist4 = cameraDistanceForViewport(1280, 800);
+    const dist8 = cameraDistanceForViewport(1280, 800, 8);
+    expect(dist8).toBeGreaterThanOrEqual(dist4);
   });
 });

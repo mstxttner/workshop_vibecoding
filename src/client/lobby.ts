@@ -1,13 +1,13 @@
-// Pure DOM rendering for the home screen and the four-seat lobby.
+// Pure DOM rendering for the home screen and the configurable lobby.
 // No socket code lives here so every view can be tested directly in jsdom.
 // Every user-provided string is written with textContent (never innerHTML).
 
+import { needPlayersMessage } from "../shared/messages";
+import { DEFAULT_MAX_PLAYERS, MAX_PLAYERS, MIN_PLAYERS } from "../shared/protocol";
 import type { LobbyView, PublicPlayer } from "../shared/protocol";
 
-const TOTAL_SEATS = 4;
-
 export interface HomeHandlers {
-  onCreate: (name: string) => void;
+  onCreate: (name: string, maxPlayers: number) => void;
   onJoin: (code: string, name: string) => void;
 }
 
@@ -69,6 +69,19 @@ function buildNameInput(placeholder: string): HTMLInputElement {
   return input;
 }
 
+function buildCapacityInput(): HTMLInputElement {
+  const input = document.createElement("input");
+  input.type = "number";
+  input.name = "maxPlayers";
+  input.min = String(MIN_PLAYERS);
+  input.max = String(MAX_PLAYERS);
+  input.step = "1";
+  input.value = String(DEFAULT_MAX_PLAYERS);
+  input.inputMode = "numeric";
+  input.required = true;
+  return input;
+}
+
 export function renderHome(
   container: HTMLElement,
   handlers: HomeHandlers,
@@ -82,7 +95,7 @@ export function renderHome(
     createTextElement("h1", "Loup Garou"),
     createTextElement(
       "p",
-      "Quatre amis, une nuit au village, un seul loup-garou.",
+      "4 à 32 amis, une nuit au village, un seul loup-garou.",
       "subtitle",
     ),
   );
@@ -97,16 +110,23 @@ export function renderHome(
   const createForm = document.createElement("form");
   createForm.dataset.form = "create";
   const createNameInput = buildNameInput("Ex. Alice");
+  const capacityInput = buildCapacityInput();
   const createButton = createTextElement(
     "button",
     "Créer une salle",
     "btn btn-primary",
   );
   createButton.type = "submit";
-  createForm.append(createField("Ton nom", createNameInput), createButton);
+  createForm.append(
+    createField("Ton nom", createNameInput),
+    createField(`Nombre de joueurs (${MIN_PLAYERS} à ${MAX_PLAYERS})`, capacityInput),
+    createButton,
+  );
   createForm.addEventListener("submit", (event) => {
     event.preventDefault();
-    handlers.onCreate(createNameInput.value.trim());
+    const rawCapacity = capacityInput.value.trim();
+    const maxPlayers = rawCapacity === "" ? Number.NaN : Number(rawCapacity);
+    handlers.onCreate(createNameInput.value.trim(), maxPlayers);
   });
   createCard.append(createForm);
 
@@ -237,13 +257,13 @@ export function renderLobby(
   seatsCard.append(
     createTextElement(
       "h2",
-      `Joueurs (${view.players.length}/${TOTAL_SEATS})`,
+      `Joueurs (${view.players.length}/${view.maxPlayers})`,
     ),
   );
 
   const list = document.createElement("ol");
-  list.className = "seats";
-  for (let seat = 1; seat <= TOTAL_SEATS; seat += 1) {
+  list.className = view.maxPlayers > DEFAULT_MAX_PLAYERS ? "seats seats-large" : "seats";
+  for (let seat = 1; seat <= view.maxPlayers; seat += 1) {
     const player = view.players.find((entry) => entry.seat === seat);
     list.append(createSeatItem(seat, player, view.you.id));
   }
@@ -273,7 +293,7 @@ export function renderLobby(
       actions.append(
         createTextElement(
           "p",
-          "Il faut quatre joueurs pour lancer la partie.",
+          needPlayersMessage(view.maxPlayers),
           "hint",
         ),
       );

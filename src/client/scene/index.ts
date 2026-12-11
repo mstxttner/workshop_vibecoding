@@ -2,17 +2,19 @@
 
 import * as THREE from "three";
 import { LOCATION_IDS, type LocationId } from "../../shared/locations";
-import type { PlayerView } from "../../shared/protocol";
+import type { PlayerId, PlayerView } from "../../shared/protocol";
 import {
   CAMERA_ELEVATION_RAD,
   CAMERA_FOV_DEG,
   CAMERA_LOOK_TARGET,
   CAMERA_MAX_SWAY_RAD,
   cameraDistanceForViewport,
+  characterLabelIds,
   characterPosition,
   characterSlots,
   lightingFor,
   resolveHitLocation,
+  type CharacterSlot,
   type SceneHit,
 } from "./layout";
 import {
@@ -118,14 +120,17 @@ export function createVillageScene(
   let currentPointLightScale = initialLighting.pointLightScale;
   let currentView: PlayerView | null = null;
   let hoveredLocation: LocationId | null = null;
+  let focusedPlayer: PlayerId | null = null;
+  let visibleSlots: CharacterSlot[] = [];
   let cameraDistance = 18;
+  let activeSlotsPerLocation = 4;
   let disposed = false;
 
   // Keep the entire village square (all slots and labels) framed on any viewport.
   function updateCameraFraming(w: number, h: number): void {
     const safeW = Math.max(w, 1);
     const safeH = Math.max(h, 1);
-    cameraDistance = cameraDistanceForViewport(safeW, safeH);
+    cameraDistance = cameraDistanceForViewport(safeW, safeH, activeSlotsPerLocation);
     camera.aspect = safeW / safeH;
     camera.far = Math.max(90, cameraDistance + 40);
     camera.updateProjectionMatrix();
@@ -141,7 +146,10 @@ export function createVillageScene(
   const pointerNdc = new THREE.Vector2();
   const tapTracker = createTouchTapTracker();
 
-  function pickLocation(event: { clientX: number; clientY: number }): LocationId | null {
+  function pickScene(event: { clientX: number; clientY: number }): {
+    location: LocationId;
+    playerId: PlayerId | null;
+  } | null {
     const rect = renderer.domElement.getBoundingClientRect();
     const ndc = pointerToNdc(event.clientX, event.clientY, rect);
     if (!ndc) return null;
@@ -150,10 +158,27 @@ export function createVillageScene(
     raycaster.setFromCamera(pointerNdc, camera);
     const hits = raycaster.intersectObjects([...landmarkGroups, charactersRoot], true);
     for (const hit of hits) {
-      const location = resolveHitLocation(findSceneHit(hit.object), currentView);
-      if (location) return location;
+      if (!hit.object.visible) continue;
+      const sceneHit = findSceneHit(hit.object);
+      const location = resolveHitLocation(sceneHit, currentView);
+      if (location) {
+        return { location, playerId: sceneHit?.kind === "player" ? sceneHit.playerId : null };
+      }
     }
     return null;
+  }
+
+  function applyCharacterLabels(): void {
+    const labels = characterLabelIds(visibleSlots, focusedPlayer);
+    for (const [playerId, visual] of characters) {
+      visual.nameBadge.visible = labels.has(playerId);
+    }
+  }
+
+  function focusPlayer(playerId: PlayerId | null): void {
+    if (focusedPlayer === playerId) return;
+    focusedPlayer = playerId;
+    applyCharacterLabels();
   }
 
   function applyHoverVisuals(): void {
@@ -173,15 +198,18 @@ export function createVillageScene(
       tapTracker.onPointerMove(event.pointerType, event.pointerId, event.clientX, event.clientY);
       return;
     }
-    const next = pickLocation(event);
+    const hit = pickScene(event);
+    focusPlayer(hit?.playerId ?? null);
+    const next = hit?.location ?? null;
     if (next !== hoveredLocation) {
       hoveredLocation = next;
       applyHoverVisuals();
     }
   }
 
-  function onPointerLeave(): void {
-    if (disposed) return;
+  function onPointerLeave(event: PointerEvent): void {
+    if (disposed || event.pointerType === "touch") return;
+    focusPlayer(null);
     if (hoveredLocation !== null) {
       hoveredLocation = null;
       applyHoverVisuals();
@@ -209,10 +237,7 @@ export function createVillageScene(
       performance.now(),
     );
     if (!isTap) return;
-    const hit = pickLocation(event);
-    if (hit) {
-      handlers.onLocationClick(hit);
-    }
+    activateLocation(event);
   }
 
   function onPointerCancel(event: PointerEvent): void {
@@ -220,13 +245,16 @@ export function createVillageScene(
     tapTracker.onPointerCancel(event.pointerId, performance.now());
   }
 
+  function activateLocation(event: MouseEvent): void {
+    const hit = pickScene(event);
+    focusPlayer(hit?.playerId ?? null);
+    if (hit) handlers.onLocationClick(hit.location);
+  }
+
   function onClick(event: MouseEvent): void {
     if (disposed) return;
     if (tapTracker.shouldIgnoreClick(performance.now())) return;
-    const hit = pickLocation(event);
-    if (hit) {
-      handlers.onLocationClick(hit);
-    }
+    activateLocation(event);
   }
 
   renderer.domElement.addEventListener("pointermove", onPointerMove);
@@ -323,6 +351,16 @@ export function createVillageScene(
 
     // 2. Reconcile visible characters strictly from characterSlots(view)
     const slots = characterSlots(view);
+    visibleSlots = slots;
+    const neededSlots = slots.reduce(
+      (max, slot) => (slot.lying ? max : Math.max(max, slot.offsetIndex + 1)),
+      4,
+    );
+    if (neededSlots !== activeSlotsPerLocation) {
+      activeSlotsPerLocation = neededSlots;
+      updateCameraFraming(container.clientWidth, container.clientHeight);
+    }
+
     const visibleIds = new Set<string>();
 
     for (const slot of slots) {
@@ -360,6 +398,8 @@ export function createVillageScene(
         characters.delete(playerId);
       }
     }
+    if (focusedPlayer && !visibleIds.has(focusedPlayer)) focusedPlayer = null;
+    applyCharacterLabels();
   }
 
   function dispose(): void {

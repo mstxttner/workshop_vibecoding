@@ -26,6 +26,7 @@ export interface CharacterVisual {
   playerId: string;
   group: THREE.Group;
   youRing: THREE.Mesh | null;
+  nameBadge: THREE.Sprite;
   target: THREE.Vector3;
   // Track visual state so we only rebuild meshes when role/state/name changes.
   signature: string;
@@ -461,11 +462,15 @@ export function buildLandmark(id: LocationId): LandmarkVisual {
 }
 
 export function characterSignature(slot: CharacterSlot): string {
-  return `${slot.name}|${slot.seat}|${slot.isYou}|${slot.lying}|${slot.connected}`;
+  const labelTier = !slot.lying && slot.offsetIndex >= 4 ? slot.offsetIndex % 2 : 0;
+  return `${slot.name}|${slot.seat}|${slot.isYou}|${slot.lying}|${slot.connected}|${labelTier}`;
 }
 
 // Build a simple low-poly character figure (cylinder body + sphere head + label).
-export function buildCharacterVisual(slot: CharacterSlot, initialPos: THREE.Vector3): CharacterVisual {
+export function buildCharacterVisual(
+  slot: CharacterSlot,
+  initialPos: THREE.Vector3,
+): CharacterVisual {
   const group = new THREE.Group();
   group.position.copy(initialPos);
   group.userData.playerId = slot.playerId;
@@ -556,7 +561,7 @@ export function buildCharacterVisual(slot: CharacterSlot, initialPos: THREE.Vect
     scaleX: CHARACTER_LABEL_SIZE.width,
     scaleY: CHARACTER_LABEL_SIZE.height,
   });
-  const badgeOffset = labelOffset(slot.lying);
+  const badgeOffset = labelOffset(slot.lying, slot.offsetIndex);
   nameSprite.position.set(badgeOffset.x, badgeOffset.y, badgeOffset.z);
   group.add(nameSprite);
 
@@ -564,6 +569,7 @@ export function buildCharacterVisual(slot: CharacterSlot, initialPos: THREE.Vect
     playerId: slot.playerId,
     group,
     youRing,
+    nameBadge: nameSprite,
     target: initialPos.clone(),
     signature: characterSignature(slot),
   };

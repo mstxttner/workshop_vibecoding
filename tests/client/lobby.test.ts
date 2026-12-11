@@ -26,6 +26,7 @@ function makeLobbyView(overrides: Partial<LobbyView> = {}): LobbyView {
   return {
     phase: "lobby",
     code: "KXQR",
+    maxPlayers: 4,
     you: { id: "p1", role: null, alive: true, location: "well" },
     players,
     canSkip: false,
@@ -171,7 +172,7 @@ describe("lobby UI", () => {
     expect(onCreate).not.toHaveBeenCalled();
   });
 
-  it("calls onCreate with the trimmed player name", () => {
+  it("calls onCreate with the trimmed player name and default capacity 4", () => {
     const onCreate = vi.fn();
     const onJoin = vi.fn();
 
@@ -179,15 +180,72 @@ describe("lobby UI", () => {
 
     const createForm = container.querySelector<HTMLFormElement>("[data-form='create']");
     const nameInput = createForm?.querySelector<HTMLInputElement>("input[name='name']");
+    const capacityInput = createForm?.querySelector<HTMLInputElement>("input[name='maxPlayers']");
 
     expect(createForm).not.toBeNull();
     expect(nameInput).not.toBeNull();
+    expect(capacityInput).not.toBeNull();
+    expect(capacityInput?.value).toBe("4");
+    expect(capacityInput?.min).toBe("4");
+    expect(capacityInput?.max).toBe("32");
 
     nameInput!.value = " Alice ";
     createForm!.dispatchEvent(new Event("submit", { cancelable: true }));
 
     expect(onCreate).toHaveBeenCalledTimes(1);
-    expect(onCreate).toHaveBeenCalledWith("Alice");
+    expect(onCreate).toHaveBeenCalledWith("Alice", 4);
     expect(onJoin).not.toHaveBeenCalled();
+  });
+
+  it("lets the host choose a lobby capacity between 4 and 32 on creation", () => {
+    const onCreate = vi.fn();
+    renderHome(container, { onCreate, onJoin: vi.fn() });
+
+    const createForm = container.querySelector<HTMLFormElement>("[data-form='create']");
+    const nameInput = createForm?.querySelector<HTMLInputElement>("input[name='name']");
+    const capacityInput = createForm?.querySelector<HTMLInputElement>("input[name='maxPlayers']");
+
+    nameInput!.value = "Alice";
+    capacityInput!.value = "12";
+    createForm!.dispatchEvent(new Event("submit", { cancelable: true }));
+
+    expect(onCreate).toHaveBeenCalledWith("Alice", 12);
+  });
+
+  it("renders configured maxPlayers count, seats and start hint for larger lobbies up to 32", () => {
+    const view = makeLobbyView({
+      maxPlayers: 8,
+      players: [
+        makePlayer({ id: "p1", name: "Alice", seat: 1, isHost: true, location: "well" }),
+        makePlayer({ id: "p2", name: "Bruno", seat: 2, location: "forge" }),
+        makePlayer({ id: "p3", name: "Chloe", seat: 3, location: "chapel" }),
+      ],
+      canStart: false,
+    });
+
+    renderLobby(container, view, { onStart: vi.fn() });
+
+    expect(container.textContent).toContain("Joueurs (3/8)");
+    expect(container.textContent).toContain("Il faut 8 joueurs pour lancer la partie.");
+    const seats = Array.from(container.querySelectorAll("[data-seat]"));
+    expect(seats).toHaveLength(8);
+    expect(seats.filter((seat) => seat.textContent?.includes("Place libre"))).toHaveLength(5);
+
+    const players32 = Array.from({ length: 32 }, (_, index) =>
+      makePlayer({
+        id: `p${index + 1}`,
+        name: `Joueur ${index + 1}`,
+        seat: index + 1,
+        isHost: index === 0,
+      }),
+    );
+    renderLobby(
+      container,
+      makeLobbyView({ maxPlayers: 32, players: players32, canStart: true }),
+      { onStart: vi.fn() },
+    );
+    expect(container.textContent).toContain("Joueurs (32/32)");
+    expect(container.querySelectorAll("[data-seat]")).toHaveLength(32);
+    expect(container.textContent).toContain("Joueur 32");
   });
 });
