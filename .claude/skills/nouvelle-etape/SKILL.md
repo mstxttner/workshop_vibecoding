@@ -24,6 +24,8 @@ description: Start a Loup Garou roadmap step or lot from AGENTS.md - read its "D
 6. Push the branch and open a draft PR to `dev` with: what changed, the red
    output, the green output, how to check the "Done when" by hand, the review
    remarks and their outcome, what is not tested.
-7. Never merge. Matheo reviews and merges.
+7. Merge only as AGENTS.md allows: the orchestrating agent merges into
+   `dev` once `npm test`, the CI and the fresh review are green; lot agents
+   never merge.
 8. Log the usage (date, step, thread) in the "Skill usage" section of
    `RETRO.md` when it exists, so the workshop keeps a trace.

@@ -23,7 +23,8 @@ each seat stands at a different location (seat 1 Well, seat 2 Forge...).
 
 ## Night, part 1: hiding
 
-- Every living player secretly picks a location for the night.
+- Every living player secretly picks a location for the night. The pick is
+  final.
 - Nobody sees the other characters during the night: each player only sees
   their own character.
 - Ends when all four have picked, or when the host skips the disconnected
@@ -57,8 +58,10 @@ during the night; Dario learns he was alone.
 ## Day: discussion and vote
 
 - Discussion happens on Discord, outside the game.
-- Living players may move between locations; during the day everyone sees
-  everyone.
+- The day starts with every living player back at their seat location, so
+  the hiding spots stay secret; the body lies where the victim was killed.
+  Living players may then move between locations; during the day everyone
+  sees everyone.
 - Each living player casts one final vote for another living player (no
   self-vote, no change, no second vote). Everyone sees how many votes are
   cast, nobody sees who voted for whom before the verdict.
@@ -83,8 +86,9 @@ during the night; Dario learns he was alone.
 
 ## Disconnection during the round
 
-- The seat is kept. Reopening the game in the same browser (fictional session
-  token stored locally) restores the player, their role and their view.
+- The seat is kept. Reloading the same browser tab (fictional session token
+  kept per tab, so four tabs of one browser are four players) restores the
+  player, their role and their view. Closing the tab loses the seat token.
 - The round waits for them; the host can skip them (see "Host skip").
 - If the host is disconnected, the next connected player in seat order gets
   the host controls.
@@ -97,6 +101,10 @@ during the night; Dario learns he was alone.
 - Why: a host who is a villager must not be able to cut the werewolf's hunt
   short and turn the kill into a random one. Connected but slow players are
   hurried along on Discord, like at a real table.
+
+Known side effect, accepted: during the hunt only the werewolf has to act,
+so a skip offered while one player is disconnected tells the host that this
+player is the werewolf. It only happens when the werewolf drops out.
 
 ## What each player can see
 
