@@ -429,27 +429,27 @@ export function buildLandmark(id: LocationId): LandmarkVisual {
 
   if (id === "well") {
     baseLights = buildWellGeometry(group);
-    labelHeight = 3.35;
+    labelHeight = 3.15;
   } else if (id === "forge") {
     baseLights = buildForgeGeometry(group);
-    labelHeight = 3.45;
+    labelHeight = 3.35;
   } else if (id === "chapel") {
     baseLights = buildChapelGeometry(group);
-    labelHeight = 4.9;
+    labelHeight = 4.75;
   } else {
     const mill = buildMillGeometry(group);
     baseLights = mill.lights;
     millBlades = mill.blades;
-    labelHeight = 4.25;
+    labelHeight = 4.15;
   }
 
   // French location label floating cleanly above the building
   const label = createLabelSprite(LOCATION_LABELS[id], {
     bgColor: "rgba(11, 20, 44, 0.88)",
-    borderColor: "rgba(147, 197, 253, 0.6)",
+    borderColor: "rgba(147, 197, 253, 0.65)",
     textColor: "#f8fafc",
-    scaleX: 2.5,
-    scaleY: 0.62,
+    scaleX: 2.1,
+    scaleY: 0.52,
   });
   label.position.set(0, labelHeight, 0);
   group.add(label);
@@ -549,10 +549,10 @@ export function buildCharacterVisual(slot: CharacterSlot, initialPos: THREE.Vect
         ? "rgba(254, 240, 138, 0.9)"
         : "rgba(148, 163, 184, 0.55)",
     textColor: slot.lying ? "#fecaca" : "#f8fafc",
-    scaleX: 2.15,
-    scaleY: 0.52,
+    scaleX: 1.85,
+    scaleY: 0.45,
   });
-  nameSprite.position.set(0, slot.lying ? 0.95 : 1.72, 0);
+  nameSprite.position.set(0, slot.lying ? 0.92 : 1.65, 0);
   group.add(nameSprite);
 
   return {

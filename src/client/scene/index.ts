@@ -42,7 +42,7 @@ export function createVillageScene(
   const scene = new THREE.Scene();
   const initialLighting = lightingFor("lobby");
   const backgroundColor = new THREE.Color(initialLighting.backgroundHex);
-  const sceneFog = new THREE.FogExp2(initialLighting.fogHex, 0.022);
+  const sceneFog = new THREE.FogExp2(initialLighting.fogHex, 0.013);
   scene.background = backgroundColor;
   scene.fog = sceneFog;
 
@@ -107,8 +107,8 @@ export function createVillageScene(
     camera.updateProjectionMatrix();
     renderer.setSize(safeW, safeH);
 
-    const distanceForWidth = 18.8 / Math.max(aspect, 0.45);
-    cameraDistance = Math.min(Math.max(18.2, distanceForWidth), 42);
+    const distanceForWidth = 22.0 / Math.max(aspect, 0.45);
+    cameraDistance = Math.min(Math.max(20.0, distanceForWidth), 46);
   }
 
   updateCameraFraming(width, height);
@@ -138,7 +138,7 @@ export function createVillageScene(
       const ringMat = landmark.hoverRing.material as THREE.MeshBasicMaterial;
       ringMat.opacity = active ? 0.85 : 0.18;
       ringMat.color.setHex(active ? 0xfef08a : 0x93c5fd);
-      landmark.label.scale.set(active ? 2.78 : 2.5, active ? 0.69 : 0.62, 1);
+      landmark.label.scale.set(active ? 2.35 : 2.1, active ? 0.58 : 0.52, 1);
     }
   }
 
@@ -269,7 +269,8 @@ export function createVillageScene(
       if (existing && existing.signature === sig) {
         existing.target.copy(targetVec);
       } else {
-        const startPos = existing ? existing.group.position.clone() : targetVec;
+        // Snap immediately for new characters or a newly lying corpse so bodies do not slide.
+        const startPos = existing && !slot.lying ? existing.group.position.clone() : targetVec;
         if (existing) {
           charactersRoot.remove(existing.group);
           disposeObject3D(existing.group);

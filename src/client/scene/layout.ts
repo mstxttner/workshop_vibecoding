@@ -33,12 +33,13 @@ export interface LightingPreset {
   pointLightScale: number;
 }
 
-// Four landmarks arranged around the centre of the village square.
+// Four landmarks arranged in a diamond around the village square so no building
+// or floating label visually blocks another landmark or its characters.
 const LOCATION_POSITIONS: Record<LocationId, Vec3> = {
-  well: { x: -4.2, y: 0, z: -3.0 },
-  forge: { x: 4.2, y: 0, z: -3.0 },
-  chapel: { x: -4.2, y: 0, z: 3.0 },
-  mill: { x: 4.2, y: 0, z: 3.0 },
+  well: { x: 0, y: 0, z: 4.1 },
+  forge: { x: 5.5, y: 0, z: -0.4 },
+  chapel: { x: -5.5, y: 0, z: -0.4 },
+  mill: { x: 0, y: 0, z: -4.8 },
 };
 
 // Offsets around a landmark, placed toward the camera (+z) and sides so
@@ -62,34 +63,34 @@ export const VICTIM_COLOR = 0x737d8c;
 
 const NIGHT_LIGHTING: LightingPreset = {
   mode: "night",
-  backgroundHex: 0x060b1a,
-  fogHex: 0x060b1a,
-  ambientHex: 0x203563,
-  ambientIntensity: 0.45,
-  directionalHex: 0x628be0,
-  directionalIntensity: 0.5,
-  pointLightScale: 1.35,
+  backgroundHex: 0x060c1d,
+  fogHex: 0x060c1d,
+  ambientHex: 0x2c467a,
+  ambientIntensity: 0.65,
+  directionalHex: 0x7aa2f7,
+  directionalIntensity: 0.65,
+  pointLightScale: 1.4,
 };
 
 const LOBBY_LIGHTING: LightingPreset = {
   mode: "lobby",
-  backgroundHex: 0x0c1733,
-  fogHex: 0x0c1733,
-  ambientHex: 0x3b5998,
-  ambientIntensity: 0.75,
-  directionalHex: 0x89b4fa,
-  directionalIntensity: 0.8,
-  pointLightScale: 1.0,
+  backgroundHex: 0x0e1b3a,
+  fogHex: 0x0e1b3a,
+  ambientHex: 0x4b6cb7,
+  ambientIntensity: 0.95,
+  directionalHex: 0x9ec5fe,
+  directionalIntensity: 0.95,
+  pointLightScale: 1.1,
 };
 
 const DAWN_LIGHTING: LightingPreset = {
   mode: "dawn",
-  backgroundHex: 0x243b5c,
-  fogHex: 0x243b5c,
-  ambientHex: 0x9bb8e0,
-  ambientIntensity: 1.15,
-  directionalHex: 0xdbeafe,
-  directionalIntensity: 1.35,
+  backgroundHex: 0x2a4569,
+  fogHex: 0x2a4569,
+  ambientHex: 0xb0c9eb,
+  ambientIntensity: 1.35,
+  directionalHex: 0xe6f0ff,
+  directionalIntensity: 1.5,
   pointLightScale: 0.55,
 };
 
