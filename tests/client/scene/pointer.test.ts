@@ -42,6 +42,24 @@ describe("createTouchTapTracker", () => {
     expect(tracker.shouldIgnoreClick(1020)).toBe(false);
   });
 
+  it("rejects a touch round trip that moves 100 px away and returns to the start", () => {
+    const tracker = createTouchTapTracker();
+
+    tracker.onPointerDown("touch", 1, true, 100, 100);
+    tracker.onPointerMove("touch", 1, 200, 100);
+    tracker.onPointerMove("touch", 1, 100, 100);
+    expect(tracker.onPointerUp("touch", 1, 100, 100, 1000)).toBe(false);
+  });
+
+  it("accepts a touch tap with small drift during pointermove", () => {
+    const tracker = createTouchTapTracker();
+
+    tracker.onPointerDown("touch", 1, true, 100, 100);
+    tracker.onPointerMove("touch", 1, 110, 104);
+    tracker.onPointerMove("touch", 1, 103, 102);
+    expect(tracker.onPointerUp("touch", 1, 103, 102, 1000)).toBe(true);
+  });
+
   it("cancels a pending tap on multi-touch or pointercancel", () => {
     const tracker = createTouchTapTracker();
 
