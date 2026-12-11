@@ -31,7 +31,7 @@ describe("outcomeText", () => {
   it("has one banner per outcome", () => {
     expect(outcomeText("villagers")).toBe("Les villageois ont gagné !");
     expect(outcomeText("werewolf")).toBe("Le loup-garou a gagné !");
-    expect(outcomeText("draw")).toBe("Égalité : personne n'est éliminé.");
+    expect(outcomeText("draw")).toBe("Égalité. La partie se termine sans élimination.");
   });
 });
 

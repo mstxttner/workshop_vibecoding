@@ -174,6 +174,8 @@ describe("hiding panel", () => {
   it("disables the buttons once you have picked", () => {
     renderRound(container, hidingView({ yourHidingSpot: "chapel" }), handlers);
     expect(container.textContent).toContain("Tu te caches : Chapelle.");
+    // Review of lot X: check the four buttons exist before checking their state.
+    expect(buttons().map((b) => b.textContent)).toEqual(["Puits", "Forge", "Chapelle", "Moulin"]);
     expect(buttons().every((b) => b.disabled)).toBe(true);
   });
 });
@@ -201,7 +203,7 @@ describe("hunt panel", () => {
 describe("day panel", () => {
   it("announces the body and describes your clues", () => {
     renderRound(container, dayView(), handlers);
-    expect(container.textContent).toContain("Chloe a été retrouvé·e mort·e : Forge.");
+    expect(container.textContent).toContain("Chloe a été retrouvé·e mort·e à la Forge.");
     expect(container.textContent).toContain("Cette nuit, au Puits, tu étais avec Alice.");
     expect(container.textContent).toContain("Alice est parti·e pendant la nuit.");
     expect(container.textContent).toContain("0/3 votes");
@@ -227,7 +229,7 @@ describe("day panel", () => {
     const view = dayView({ you: makeYou("p3", "villager", false), clues: null });
     renderRound(container, view, handlers);
     expect(container.textContent).toContain("Tu es mort·e. Tu regardes en silence.");
-    expect(container.textContent).toContain("Chloe a été retrouvé·e mort·e : Forge.");
+    expect(container.textContent).toContain("Chloe a été retrouvé·e mort·e à la Forge.");
     expect(buttons()).toHaveLength(0);
   });
 
@@ -247,7 +249,7 @@ describe("verdict panel", () => {
 
   it("shows the draw banner and nobody eliminated", () => {
     renderRound(container, verdictView({ outcome: "draw", eliminatedId: null }), handlers);
-    expect(container.textContent).toContain("Égalité : personne n'est éliminé.");
+    expect(container.textContent).toContain("Égalité. La partie se termine sans élimination.");
     expect(container.textContent).not.toContain("a été éliminé·e");
   });
 
@@ -259,12 +261,18 @@ describe("verdict panel", () => {
   it("reveals roles, night locations and votes, abstention included", () => {
     renderRound(container, verdictView(), handlers);
     const text = container.textContent ?? "";
-    expect(text).toContain("Alice : loup-garou, nuit : Puits");
-    expect(text).toContain("Chloe : villageois·e, nuit : Forge");
+    // Review of lot X: every reveal line, not just two of them.
+    const lines = [...container.querySelectorAll(".reveal-line")].map((li) => li.textContent);
+    expect(lines).toEqual([
+      "Alice : loup-garou, nuit : Puits",
+      "Bruno : villageois·e, nuit : Puits",
+      "Chloe : villageois·e, nuit : Forge",
+      "Dario : villageois·e, nuit : Chapelle",
+    ]);
     expect(text).toContain("Alice a voté contre Bruno.");
     expect(text).toContain("Bruno a voté contre Alice.");
     expect(text).toContain("Dario s'est abstenu·e.");
-    expect(text).toContain("Chloe a été dévoré·e");
+    expect(text).toContain("Chloe a été dévoré·e à la Forge.");
     expect(buttons()).toHaveLength(0);
   });
 });
@@ -286,5 +294,18 @@ describe("player names are free text", () => {
       expect(container.querySelector("img")).toBeNull();
       if (view.phase !== "hiding") expect(container.textContent).toContain(evil);
     }
+  });
+});
+
+describe("two players with the same name (review of lot X)", () => {
+  it("adds the seat number so vote and kill buttons can be told apart", () => {
+    const players = makePlayers();
+    players[2]!.name = "Alice"; // p3 is also called Alice
+    renderRound(container, dayView({ players: players.map((p, i) => (i === 3 ? { ...p, alive: false } : p)) }), handlers);
+    const labels = buttons().map((b) => b.textContent);
+    expect(labels).toContain("Voter contre Alice (place 1)");
+    expect(labels).toContain("Voter contre Alice (place 3)");
+    renderRound(container, huntView({ players }), handlers);
+    expect(buttons().map((b) => b.textContent)).toContain("Dévorer Alice (place 3)");
   });
 });
