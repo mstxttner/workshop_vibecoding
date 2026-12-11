@@ -17,6 +17,7 @@ import {
   CHARACTER_LABEL_SIZE,
   cameraDistanceForViewport,
   characterPosition,
+  characterLabelIds,
   characterSlots,
   labelPosition,
   lightingFor,
@@ -470,6 +471,10 @@ describe("scene layout", () => {
 
     const spreadSlots = characterSlots(spreadDay);
     expect(spreadSlots).toHaveLength(32);
+    expect(characterLabelIds(spreadSlots, null)).toEqual(new Set(["p32"]));
+    expect(characterLabelIds(spreadSlots, "p15")).toEqual(new Set(["p15"]));
+    expect(characterLabelIds(spreadSlots, "p33")).toEqual(new Set(["p32"]));
+    expect(characterLabelIds(spreadSlots.slice(0, 4), null)).toEqual(new Set(["p1", "p2", "p3", "p4"]));
     // Duplicate names remain usable in 3D labels via seat disambiguation.
     expect(spreadSlots.find((s) => s.playerId === "p1")?.name).toBe("Alice (place 1)");
     expect(spreadSlots.find((s) => s.playerId === "p2")?.name).toBe("Alice (place 2)");
