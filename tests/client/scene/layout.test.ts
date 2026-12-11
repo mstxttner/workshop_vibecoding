@@ -9,8 +9,12 @@ import type {
   VerdictView,
 } from "../../../src/shared/protocol";
 import {
+  CAMERA_ELEVATION_RAD,
+  CAMERA_MAX_SWAY_RAD,
+  CHARACTER_LABEL_SIZE,
   characterPosition,
   characterSlots,
+  labelPosition,
   lightingFor,
   locationPosition,
   resolveHitLocation,
@@ -298,5 +302,72 @@ describe("scene layout", () => {
     expect(resolveHitLocation({ kind: "player", playerId: "unknown" }, dayView)).toBeNull();
     expect(resolveHitLocation({ kind: "player", playerId: "p2" }, null)).toBeNull();
     expect(resolveHitLocation(null, dayView)).toBeNull();
+  });
+
+  it("keeps all four character labels well separated when four characters share one location", () => {
+    const millWithBody: DayView = {
+      phase: "day",
+      code: "ABCD",
+      you: { id: "p2", role: "villager", alive: true, location: "mill" },
+      players: makePlayers(["mill", "mill", "mill", "mill"], [true, true, false, true]),
+      canSkip: false,
+      victimId: "p3",
+      bodyLocation: "mill",
+      clues: null,
+      votesCast: 0,
+      votersTotal: 3,
+      yourVote: null,
+    };
+
+    const wellLobby: LobbyView = {
+      phase: "lobby",
+      code: "ABCD",
+      you: { id: "p1", role: null, alive: true, location: "well" },
+      players: makePlayers(["well", "well", "well", "well"]),
+      canSkip: false,
+      canStart: true,
+    };
+
+    const assertLabelsSeparated = (slots: ReturnType<typeof characterSlots>) => {
+      expect(slots).toHaveLength(4);
+      const labels = slots.map((slot) => labelPosition(slot));
+      const sways = [-CAMERA_MAX_SWAY_RAD, 0, CAMERA_MAX_SWAY_RAD];
+      const cosE = Math.cos(CAMERA_ELEVATION_RAD);
+      const sinE = Math.sin(CAMERA_ELEVATION_RAD);
+
+      for (let i = 0; i < labels.length; i++) {
+        for (let j = i + 1; j < labels.length; j++) {
+          const a = labels[i];
+          const b = labels[j];
+          const dx = a.x - b.x;
+          const dy = a.y - b.y;
+          const dz = a.z - b.z;
+
+          // Screen-independent 3D distance in world units.
+          const dist3d = Math.hypot(dx, dy, dz);
+          expect(dist3d).toBeGreaterThanOrEqual(1.2);
+
+          // Projected onto the camera's right (u) and up (v) world axes across the full sway:
+          // at least one axis must clear the label badge size plus margin.
+          for (const sway of sways) {
+            const cosS = Math.cos(sway);
+            const sinS = Math.sin(sway);
+            const du = Math.abs(dx * cosS - dz * sinS);
+            const dv = Math.abs(-dx * sinE * sinS + dy * cosE - dz * sinE * cosS);
+            const clearHorizontally = du >= CHARACTER_LABEL_SIZE.width + 0.15;
+            const clearVertically = dv >= CHARACTER_LABEL_SIZE.height + 0.15;
+            expect(clearHorizontally || clearVertically).toBe(true);
+          }
+        }
+      }
+    };
+
+    const millSlots = characterSlots(millWithBody);
+    assertLabelsSeparated(millSlots);
+    const bodyLabel = labelPosition(millSlots.find((s) => s.lying)!);
+    const standingLabel = labelPosition(millSlots.find((s) => !s.lying)!);
+    expect(bodyLabel.y).toBeLessThan(standingLabel.y);
+
+    assertLabelsSeparated(characterSlots(wellLobby));
   });
 });
