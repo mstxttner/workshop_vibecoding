@@ -3,7 +3,14 @@
 
 import * as THREE from "three";
 import { LOCATION_IDS, LOCATION_LABELS, type LocationId } from "../../shared/locations";
-import { VICTIM_COLOR, locationPosition, seatColor, type CharacterSlot } from "./layout";
+import {
+  CHARACTER_LABEL_SIZE,
+  VICTIM_COLOR,
+  labelOffset,
+  locationPosition,
+  seatColor,
+  type CharacterSlot,
+} from "./layout";
 
 export interface LandmarkVisual {
   id: LocationId;
@@ -550,10 +557,11 @@ export function buildCharacterVisual(slot: CharacterSlot, initialPos: THREE.Vect
         ? "rgba(254, 240, 138, 0.9)"
         : "rgba(148, 163, 184, 0.55)",
     textColor: slot.lying ? "#fecaca" : "#f8fafc",
-    scaleX: 1.85,
-    scaleY: 0.45,
+    scaleX: CHARACTER_LABEL_SIZE.width,
+    scaleY: CHARACTER_LABEL_SIZE.height,
   });
-  nameSprite.position.set(0, slot.lying ? 0.92 : 1.65, 0);
+  const badgeOffset = labelOffset(slot.lying);
+  nameSprite.position.set(badgeOffset.x, badgeOffset.y, badgeOffset.z);
   group.add(nameSprite);
 
   return {

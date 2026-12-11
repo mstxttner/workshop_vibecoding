@@ -4,6 +4,8 @@ import * as THREE from "three";
 import { LOCATION_IDS, type LocationId } from "../../shared/locations";
 import type { PlayerView } from "../../shared/protocol";
 import {
+  CAMERA_ELEVATION_RAD,
+  CAMERA_MAX_SWAY_RAD,
   characterPosition,
   characterSlots,
   lightingFor,
@@ -213,8 +215,8 @@ export function createVillageScene(
     const elapsed = now / 1000;
 
     // Gentle isometric-like orbit sway showing the whole square
-    const sway = Math.sin(elapsed * 0.18) * 0.12;
-    const elevation = 0.72; // ~41 degrees above the horizon
+    const sway = Math.sin(elapsed * 0.18) * CAMERA_MAX_SWAY_RAD;
+    const elevation = CAMERA_ELEVATION_RAD;
     const horizontalRadius = Math.cos(elevation) * cameraDistance;
     camera.position.set(
       Math.sin(sway) * horizontalRadius,

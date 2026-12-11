@@ -60,6 +60,16 @@ const SLOT_OFFSETS: readonly Vec3[] = [
 export const BODY_SLOT_INDEX = -1;
 const BODY_SLOT_OFFSET: Vec3 = { x: 0, y: 0, z: 2.25 };
 
+// Camera orbit constants shared between the 3D scene and pure layout tests.
+export const CAMERA_ELEVATION_RAD = 0.72; // ~41 degrees above the horizon
+export const CAMERA_MAX_SWAY_RAD = 0.12;
+
+// Character label badge dimensions (world units) and heights above ground.
+// The body label sits lower so it never overlaps standing labels behind it.
+export const CHARACTER_LABEL_SIZE = { width: 1.85, height: 0.45 } as const;
+const STANDING_LABEL_Y = 1.65;
+const BODY_LABEL_Y = 0.72;
+
 // Fixed high-contrast colours per seat (1 to 4) on a dark blue square.
 export const SEAT_COLORS: readonly number[] = [
   0xe6a23c, // seat 1: warm amber
@@ -131,6 +141,24 @@ export function characterPosition(location: LocationId, offsetIndex: number): Ve
     x: base.x + offset.x,
     y: base.y + offset.y,
     z: base.z + offset.z,
+  };
+}
+
+// Local offset of a character's floating name label above its ground position.
+export function labelOffset(lying: boolean): Vec3 {
+  return { x: 0, y: lying ? BODY_LABEL_Y : STANDING_LABEL_Y, z: 0 };
+}
+
+// World position of a character's floating name label.
+export function labelPosition(
+  slot: Pick<CharacterSlot, "location" | "offsetIndex" | "lying">,
+): Vec3 {
+  const pos = characterPosition(slot.location, slot.offsetIndex);
+  const offset = labelOffset(slot.lying);
+  return {
+    x: pos.x + offset.x,
+    y: pos.y + offset.y,
+    z: pos.z + offset.z,
   };
 }
 
