@@ -28,12 +28,16 @@ export function roleName(role: Role): string {
 export function outcomeText(outcome: Outcome): string {
   if (outcome === "villagers") return "Les villageois ont gagné !";
   if (outcome === "werewolf") return "Le loup-garou a gagné !";
-  return "Égalité : personne n'est éliminé.";
+  return "Égalité. La partie se termine sans élimination.";
 }
 
+// The name to show. Two players may pick the same name: then the seat
+// number is added so the buttons can be told apart.
 export function playerName(players: PublicPlayer[], id: PlayerId): string {
   const player = players.find((p) => p.id === id);
-  return player ? player.name : "un joueur inconnu";
+  if (!player) return "un joueur inconnu";
+  const sameName = players.filter((p) => p.name === player.name).length;
+  return sameName > 1 ? `${player.name} (place ${player.seat})` : player.name;
 }
 
 // "Alice", "Alice et Chloe", "Alice, Chloe et Dario".

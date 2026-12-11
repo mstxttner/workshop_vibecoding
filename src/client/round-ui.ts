@@ -5,6 +5,7 @@ import { LOCATION_IDS, LOCATION_LABELS } from "../shared/locations";
 import type { LocationId } from "../shared/locations";
 import type { DayView, HidingView, HuntView, PlayerId, VerdictView } from "../shared/protocol";
 import {
+  placeText,
   describeClues,
   outcomeText,
   playerName,
@@ -92,7 +93,7 @@ function renderHunt(container: HTMLElement, view: HuntView, handlers: RoundHandl
   const targets = element("div", "targets");
   for (const player of view.players) {
     if (player.id === view.you.id) continue;
-    targets.append(button(`Dévorer ${player.name}`, false, () => handlers.onHunt(player.id)));
+    targets.append(button(`Dévorer ${playerName(view.players, player.id)}`, false, () => handlers.onHunt(player.id)));
   }
   container.append(targets);
 }
@@ -100,7 +101,7 @@ function renderHunt(container: HTMLElement, view: HuntView, handlers: RoundHandl
 function renderDay(container: HTMLElement, view: DayView, handlers: RoundHandlers): void {
   const victim = playerName(view.players, view.victimId);
   container.append(
-    paragraph(`${victim} a été retrouvé·e mort·e : ${LOCATION_LABELS[view.bodyLocation]}.`, "body"),
+    paragraph(`${victim} a été retrouvé·e mort·e ${placeText(view.bodyLocation)}.`, "body"),
   );
 
   if (view.clues === null) {
@@ -119,7 +120,7 @@ function renderDay(container: HTMLElement, view: DayView, handlers: RoundHandler
     const votes = element("div", "votes");
     for (const player of view.players) {
       if (player.id === view.you.id || !player.alive) continue;
-      votes.append(button(`Voter contre ${player.name}`, hasVoted, () => handlers.onVote(player.id)));
+      votes.append(button(`Voter contre ${playerName(view.players, player.id)}`, hasVoted, () => handlers.onVote(player.id)));
     }
     container.append(votes);
 
@@ -138,7 +139,7 @@ function renderVerdict(container: HTMLElement, view: VerdictView): void {
   }
 
   const victim = playerName(view.players, view.victimId);
-  container.append(paragraph(`${victim} a été dévoré·e : ${LOCATION_LABELS[view.bodyLocation]}.`));
+  container.append(paragraph(`${victim} a été dévoré·e ${placeText(view.bodyLocation)}.`));
 
   const reveal = element("ul", "reveal");
   for (const { playerId, role } of view.roles) {
