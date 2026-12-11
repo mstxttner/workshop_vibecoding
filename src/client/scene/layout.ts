@@ -2,7 +2,7 @@
 // Keeping these decisions here lets Vitest verify what is drawn in each phase
 // without starting WebGL.
 
-import type { LocationId } from "../../shared/locations";
+import { LOCATION_IDS, type LocationId } from "../../shared/locations";
 import type { Phase, PlayerId, PlayerView } from "../../shared/protocol";
 
 export interface Vec3 {
@@ -61,8 +61,20 @@ export const BODY_SLOT_INDEX = -1;
 const BODY_SLOT_OFFSET: Vec3 = { x: 0, y: 0, z: 2.25 };
 
 // Camera orbit constants shared between the 3D scene and pure layout tests.
+export const CAMERA_FOV_DEG = 42;
 export const CAMERA_ELEVATION_RAD = 0.72; // ~41 degrees above the horizon
 export const CAMERA_MAX_SWAY_RAD = 0.12;
+export const CAMERA_LOOK_TARGET: Readonly<Vec3> = { x: 0, y: 0.4, z: 0.35 };
+
+// Landmark label heights above each building (world units).
+export const LANDMARK_LABEL_HEIGHTS: Record<LocationId, number> = {
+  well: 3.15,
+  forge: 3.35,
+  chapel: 4.75,
+  mill: 4.15,
+};
+const LANDMARK_LABEL_MAX_SIZE = { width: 2.35, height: 0.58 } as const;
+const LANDMARK_PAD_RADIUS = 2.42;
 
 // Character label badge dimensions (world units) and heights above ground.
 // The body label sits lower so it never overlaps standing labels behind it.
@@ -232,4 +244,117 @@ export function resolveHitLocation(
   }
   const slot = characterSlots(view).find((s) => s.playerId === hit.playerId);
   return slot ? slot.location : null;
+}
+
+interface FramingTarget {
+  x: number;
+  y: number;
+  z: number;
+  halfWidth: number;
+  halfHeight: number;
+}
+
+// Collect every landmark, character slot, and floating label that must stay
+// inside the camera frustum.
+function buildFramingTargets(): FramingTarget[] {
+  const targets: FramingTarget[] = [];
+  const slotIndices = [0, 1, 2, 3, BODY_SLOT_INDEX];
+
+  for (const id of LOCATION_IDS) {
+    const loc = LOCATION_POSITIONS[id];
+    // Base pad & hover ring around each landmark
+    targets.push({
+      x: loc.x,
+      y: 0,
+      z: loc.z,
+      halfWidth: LANDMARK_PAD_RADIUS,
+      halfHeight: LANDMARK_PAD_RADIUS * Math.sin(CAMERA_ELEVATION_RAD),
+    });
+    // Landmark title badge above each building
+    targets.push({
+      x: loc.x,
+      y: LANDMARK_LABEL_HEIGHTS[id],
+      z: loc.z,
+      halfWidth: LANDMARK_LABEL_MAX_SIZE.width / 2,
+      halfHeight: LANDMARK_LABEL_MAX_SIZE.height / 2,
+    });
+    // Every character slot (living 0..3 plus fixed body slot) and its label
+    for (const offsetIndex of slotIndices) {
+      const lying = offsetIndex === BODY_SLOT_INDEX;
+      const pos = characterPosition(id, offsetIndex);
+      targets.push({
+        x: pos.x,
+        y: 0,
+        z: pos.z,
+        halfWidth: 0.72,
+        halfHeight: 0.72,
+      });
+      const badge = labelPosition({ location: id, offsetIndex, lying });
+      targets.push({
+        x: badge.x,
+        y: badge.y,
+        z: badge.z,
+        halfWidth: CHARACTER_LABEL_SIZE.width / 2,
+        halfHeight: CHARACTER_LABEL_SIZE.height / 2,
+      });
+    }
+  }
+
+  return targets;
+}
+
+const FRAMING_TARGETS = buildFramingTargets();
+
+// Compute the camera orbit distance needed so every landmark, character slot,
+// and label fits both the width and height of the given viewport across the
+// full orbit sway.
+export function cameraDistanceForViewport(width: number, height: number): number {
+  const safeW = Math.max(width, 1);
+  const safeH = Math.max(height, 1);
+  const aspect = safeW / safeH;
+
+  // Perspective camera half-angles: horizontal FOV scales with viewport aspect.
+  const tanHalfVFov = Math.tan((CAMERA_FOV_DEG * Math.PI) / 360);
+  const tanHalfHFov = tanHalfVFov * aspect;
+
+  const cosE = Math.cos(CAMERA_ELEVATION_RAD);
+  const sinE = Math.sin(CAMERA_ELEVATION_RAD);
+  const sways = [-CAMERA_MAX_SWAY_RAD, 0, CAMERA_MAX_SWAY_RAD];
+
+  let required = 0;
+  for (const sway of sways) {
+    const cosS = Math.cos(sway);
+    const sinS = Math.sin(sway);
+
+    // Camera unit axes when orbiting lookTarget at (elevation, sway):
+    // forward points from camera to lookTarget, right is horizontal, up = right x forward.
+    const fx = -cosE * sinS;
+    const fy = -sinE;
+    const fz = -cosE * cosS;
+    const rx = cosS;
+    const rz = -sinS;
+    const ux = -sinE * sinS;
+    const uy = cosE;
+    const uz = -sinE * cosS;
+
+    for (const item of FRAMING_TARGETS) {
+      const vx = item.x - CAMERA_LOOK_TARGET.x;
+      const vy = item.y - CAMERA_LOOK_TARGET.y;
+      const vz = item.z - CAMERA_LOOK_TARGET.z;
+
+      // Distance from camera to item along forward is (D + alongForward).
+      // Fitting rightExtent <= (D + alongForward) * tanHalfHFov gives:
+      // D >= rightExtent / tanHalfHFov - alongForward (same vertically).
+      const alongForward = vx * fx + vy * fy + vz * fz;
+      const rightExtent = Math.abs(vx * rx + vz * rz) + item.halfWidth;
+      const upExtent = Math.abs(vx * ux + vy * uy + vz * uz) + item.halfHeight;
+
+      const distForWidth = rightExtent / tanHalfHFov - alongForward;
+      const distForHeight = upExtent / tanHalfVFov - alongForward;
+      required = Math.max(required, distForWidth, distForHeight);
+    }
+  }
+
+  // Add 6% breathing room around the outer badges, keeping a floor for desktop.
+  return Math.max(19, required * 1.06);
 }

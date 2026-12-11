@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { LOCATION_IDS, LOCATION_LABELS, type LocationId } from "../../shared/locations";
 import {
   CHARACTER_LABEL_SIZE,
+  LANDMARK_LABEL_HEIGHTS,
   VICTIM_COLOR,
   labelOffset,
   locationPosition,
@@ -432,22 +433,17 @@ export function buildLandmark(id: LocationId): LandmarkVisual {
 
   let baseLights: LandmarkVisual["baseLights"] = [];
   let millBlades: THREE.Group | undefined;
-  let labelHeight = 3.4;
 
   if (id === "well") {
     baseLights = buildWellGeometry(group);
-    labelHeight = 3.15;
   } else if (id === "forge") {
     baseLights = buildForgeGeometry(group);
-    labelHeight = 3.35;
   } else if (id === "chapel") {
     baseLights = buildChapelGeometry(group);
-    labelHeight = 4.75;
   } else {
     const mill = buildMillGeometry(group);
     baseLights = mill.lights;
     millBlades = mill.blades;
-    labelHeight = 4.15;
   }
 
   // French location label floating cleanly above the building
@@ -458,7 +454,7 @@ export function buildLandmark(id: LocationId): LandmarkVisual {
     scaleX: 2.1,
     scaleY: 0.52,
   });
-  label.position.set(0, labelHeight, 0);
+  label.position.set(0, LANDMARK_LABEL_HEIGHTS[id], 0);
   group.add(label);
 
   return { id, group, hoverRing, label, baseLights, millBlades };

@@ -5,7 +5,10 @@ import { LOCATION_IDS, type LocationId } from "../../shared/locations";
 import type { PlayerView } from "../../shared/protocol";
 import {
   CAMERA_ELEVATION_RAD,
+  CAMERA_FOV_DEG,
+  CAMERA_LOOK_TARGET,
   CAMERA_MAX_SWAY_RAD,
+  cameraDistanceForViewport,
   characterPosition,
   characterSlots,
   lightingFor,
@@ -60,8 +63,12 @@ export function createVillageScene(
   const width = Math.max(container.clientWidth, 1);
   const height = Math.max(container.clientHeight, 1);
 
-  const camera = new THREE.PerspectiveCamera(42, width / height, 0.5, 90);
-  const lookTarget = new THREE.Vector3(0, 0.4, 0.35);
+  const camera = new THREE.PerspectiveCamera(CAMERA_FOV_DEG, width / height, 0.5, 90);
+  const lookTarget = new THREE.Vector3(
+    CAMERA_LOOK_TARGET.x,
+    CAMERA_LOOK_TARGET.y,
+    CAMERA_LOOK_TARGET.z,
+  );
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -110,17 +117,18 @@ export function createVillageScene(
   let cameraDistance = 18;
   let disposed = false;
 
-  // Keep the entire village square framed even on narrow portrait phone screens.
+  // Keep the entire village square (all slots and labels) framed on any viewport.
   function updateCameraFraming(w: number, h: number): void {
     const safeW = Math.max(w, 1);
     const safeH = Math.max(h, 1);
-    const aspect = safeW / safeH;
-    camera.aspect = aspect;
+    cameraDistance = cameraDistanceForViewport(safeW, safeH);
+    camera.aspect = safeW / safeH;
+    camera.far = Math.max(90, cameraDistance + 40);
     camera.updateProjectionMatrix();
     renderer.setSize(safeW, safeH);
 
-    const distanceForWidth = 22.0 / Math.max(aspect, 0.45);
-    cameraDistance = Math.min(Math.max(20.0, distanceForWidth), 46);
+    // Keep atmospheric fog light even when narrow portrait screens pull the camera back.
+    sceneFog.density = Math.min(0.013, 0.26 / cameraDistance);
   }
 
   updateCameraFraming(width, height);
