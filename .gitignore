@@ -1,0 +1,13 @@
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+
+# Secrets and local settings (never commit)
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# OS noise
+.DS_Store
