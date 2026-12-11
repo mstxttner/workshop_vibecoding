@@ -9,9 +9,13 @@ import type {
   VerdictView,
 } from "../../../src/shared/protocol";
 import {
+  BODY_SLOT_INDEX,
   CAMERA_ELEVATION_RAD,
+  CAMERA_FOV_DEG,
+  CAMERA_LOOK_TARGET,
   CAMERA_MAX_SWAY_RAD,
   CHARACTER_LABEL_SIZE,
+  cameraDistanceForViewport,
   characterPosition,
   characterSlots,
   labelPosition,
@@ -369,5 +373,66 @@ describe("scene layout", () => {
     expect(bodyLabel.y).toBeLessThan(standingLabel.y);
 
     assertLabelsSeparated(characterSlots(wellLobby));
+  });
+
+  it("frames all location slots and labels across 390x1000, 390x844 and 1280x800 viewports", () => {
+    const viewports: [number, number][] = [
+      [390, 1000],
+      [390, 844],
+      [1280, 800],
+    ];
+
+    const distances = viewports.map(([w, h]) => cameraDistanceForViewport(w, h));
+    // Narrower aspect ratios must pull the camera further back so outer Forge/Chapel slots fit.
+    expect(distances[0]).toBeGreaterThan(distances[1]);
+    expect(distances[1]).toBeGreaterThan(distances[2]);
+    // Desktop 1280x800 should stay close enough that the village fills the viewport nicely.
+    expect(distances[2]).toBeLessThanOrEqual(24);
+
+    const tanHalfVFov = Math.tan((CAMERA_FOV_DEG * Math.PI) / 360);
+    const cosE = Math.cos(CAMERA_ELEVATION_RAD);
+    const sinE = Math.sin(CAMERA_ELEVATION_RAD);
+    const sways = [-CAMERA_MAX_SWAY_RAD, 0, CAMERA_MAX_SWAY_RAD];
+    const slotIndices = [0, 1, 2, 3, BODY_SLOT_INDEX];
+
+    for (const [width, height] of viewports) {
+      const distance = cameraDistanceForViewport(width, height);
+      const tanHalfHFov = tanHalfVFov * (width / height);
+
+      for (const sway of sways) {
+        const cosS = Math.cos(sway);
+        const sinS = Math.sin(sway);
+        // Camera forward, right, and up unit vectors for this orbit angle.
+        const fx = -cosE * sinS;
+        const fy = -sinE;
+        const fz = -cosE * cosS;
+        const rx = cosS;
+        const rz = -sinS;
+        const ux = -sinE * sinS;
+        const uy = cosE;
+        const uz = -sinE * cosS;
+
+        for (const loc of LOCATION_IDS) {
+          for (const offsetIndex of slotIndices) {
+            const lying = offsetIndex === BODY_SLOT_INDEX;
+            const badge = labelPosition({ location: loc, offsetIndex, lying });
+            const vx = badge.x - CAMERA_LOOK_TARGET.x;
+            const vy = badge.y - CAMERA_LOOK_TARGET.y;
+            const vz = badge.z - CAMERA_LOOK_TARGET.z;
+
+            const depth = distance + (vx * fx + vy * fy + vz * fz);
+            expect(depth).toBeGreaterThan(0);
+
+            const halfW = CHARACTER_LABEL_SIZE.width / 2;
+            const halfH = CHARACTER_LABEL_SIZE.height / 2;
+            const ndcX = (Math.abs(vx * rx + vz * rz) + halfW) / (depth * tanHalfHFov);
+            const ndcY = (Math.abs(vx * ux + vy * uy + vz * uz) + halfH) / (depth * tanHalfVFov);
+
+            expect(ndcX).toBeLessThanOrEqual(1);
+            expect(ndcY).toBeLessThanOrEqual(1);
+          }
+        }
+      }
+    }
   });
 });
