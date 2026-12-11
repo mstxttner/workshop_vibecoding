@@ -26,8 +26,15 @@ function sendViews(lobby: Lobby): void {
   }
 }
 
+const MAX_TOKEN_LENGTH = 128;
+
 function isValidToken(token: unknown): token is string {
-  return typeof token === "string" && token.trim().length > 0;
+  return typeof token === "string" && token.trim().length > 0 && token.length <= MAX_TOKEN_LENGTH;
+}
+
+// Room codes are typed by players: accept lower case and stray spaces.
+function normalizeCode(code: unknown): string {
+  return typeof code === "string" ? code.trim().toUpperCase() : "";
 }
 
 export function attachGame(httpServer: HttpServer | Http2SecureServer) {
@@ -63,6 +70,7 @@ export function attachGame(httpServer: HttpServer | Http2SecureServer) {
     if (replacedSocket) {
       // Releasing the old connection must not free the returning player's seat.
       memberships.delete(replacedSocket);
+      replacedSocket.emit(EVENTS.server.error, { message: MESSAGES.seatTaken });
       replacedSocket.disconnect();
     }
 
@@ -82,7 +90,7 @@ export function attachGame(httpServer: HttpServer | Http2SecureServer) {
         return;
       }
       if (!isValidToken(token) || lobbies.size === ROOM_CODE_LIMIT) {
-        socket.emit(EVENTS.server.error, { message: MESSAGES.notInRoom });
+        socket.emit(EVENTS.server.error, { message: MESSAGES.invalidRequest });
         return;
       }
 
@@ -95,13 +103,13 @@ export function attachGame(httpServer: HttpServer | Http2SecureServer) {
 
     socket.on(EVENTS.client.joinRoom, (payload) => {
       const { code, name, token } = payload ?? {};
-      const lobby = lobbies.get(code);
+      const lobby = lobbies.get(normalizeCode(code));
       if (!lobby) {
         socket.emit(EVENTS.server.error, { message: MESSAGES.roomNotFound });
         return;
       }
       if (!isValidToken(token)) {
-        socket.emit(EVENTS.server.error, { message: MESSAGES.notInRoom });
+        socket.emit(EVENTS.server.error, { message: MESSAGES.invalidRequest });
         return;
       }
 
