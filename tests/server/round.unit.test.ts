@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   canSkip,
   cluesFor,
@@ -107,6 +107,28 @@ describe("night", () => {
 });
 
 describe("day and verdict", () => {
+  it("opens voting one minute after dawn, independently of connected clients", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const round = startHunt();
+      expect(hunt(round, "p1", "p3")).toEqual(ok);
+      expect(vote(round, "p2", "p1")).toEqual(refusal("Le vote s’ouvre après la discussion."));
+      expect(viewFor(round, "p2", context)).toMatchObject({ voteDelayMs: 60_000 });
+      expect(move(round, "p2", "mill")).toEqual(ok);
+
+      vi.setSystemTime(Date.now() + 59_999);
+      expect(viewFor(round, "p2", context)).toMatchObject({ voteDelayMs: 1 });
+      expect(vote(round, "p2", "p1").ok).toBe(false);
+      expect(round.votes).toEqual({});
+
+      vi.setSystemTime(Date.now() + 1);
+      expect(viewFor(round, "p2", context)).toMatchObject({ voteDelayMs: 0 });
+      expect(vote(round, "p2", "p1")).toEqual(ok);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("allows only living players to move to known locations during the day", () => {
     expect(move(startHunt(), "p1", "chapel")).toEqual(refusal(MESSAGES.wrongPhase));
     const round = startDay();

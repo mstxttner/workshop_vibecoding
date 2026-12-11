@@ -121,6 +121,29 @@ beforeEach(() => {
   handlers = { onHide: vi.fn(), onHunt: vi.fn(), onVote: vi.fn(), onSkip: vi.fn() };
 });
 
+it("displays the discussion countdown and enables voting when it reaches zero", () => {
+  vi.useFakeTimers();
+  try {
+    const view = { ...dayView(), voteDelayMs: 60_000 };
+    renderRound(container, view, handlers);
+    const vote = buttons().find(({ textContent }) => textContent === "Voter contre Alice");
+    expect(vote?.disabled).toBe(true);
+    expect(container.textContent).toContain("Vote dans 1:00");
+
+    vi.advanceTimersByTime(59_999);
+    expect(vote?.disabled).toBe(true);
+    expect(container.textContent).toContain("Vote dans 0:01");
+
+    vi.advanceTimersByTime(1);
+    expect(vote?.disabled).toBe(false);
+    expect(container.textContent).not.toContain("Vote dans");
+    vote?.click();
+    expect(handlers.onVote).toHaveBeenCalledWith("p1");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 function buttons(): HTMLButtonElement[] {
   return Array.from(container.querySelectorAll("button"));
 }

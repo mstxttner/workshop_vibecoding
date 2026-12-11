@@ -207,6 +207,10 @@ describe("Socket.IO round", () => {
       ))).toEqual([true, true, true, true]);
     }
 
+    await refused(players[wolf], "Le vote s’ouvre après la discussion.", () => {
+      players[wolf].socket.emit("day:vote", { targetId: ids[companion] });
+    });
+
     const destination = dawn[wolf].you.location === "mill" ? "chapel" : "mill";
     const moved = await update(players, "day", () => {
       players[wolf].socket.emit("day:move", { location: destination });
