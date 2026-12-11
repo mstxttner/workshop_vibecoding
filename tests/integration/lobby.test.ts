@@ -155,6 +155,65 @@ describe("Socket.IO lobby", () => {
     expect(await error).toEqual({ message: MESSAGES.roomNotFound });
   });
 
+  it("tells the replaced connection why it is closed (review of lot S)", async () => {
+    const [host, replacement, second] = await Promise.all([connect(), connect(), connect()]);
+    const code = await createLobby(host);
+    const secondView = nextLobby(second);
+    second.emit(EVENTS.client.joinRoom, { code, ...bruno });
+    await secondView;
+
+    const oldError = nextError(host);
+    const oldClosed = new Promise<string>((resolve) => host.once("disconnect", resolve));
+    const roomView = nextLobby(second);
+    replacement.emit(EVENTS.client.joinRoom, { code, ...alice });
+
+    expect(await oldError).toEqual({ message: MESSAGES.seatTaken });
+    expect(await oldClosed).toBe("io server disconnect");
+    expect((await roomView).players.map((player) => player.id)).toEqual(["p1", "p2"]);
+  });
+
+  it("answers malformed payloads with an error and keeps serving (review of lot S)", async () => {
+    const client = await connect();
+    const send = client.emit.bind(client) as (event: string, payload?: unknown) => void;
+    const bad = [null, 42, { code: {}, name: [], token: 5 }];
+    for (const payload of bad) {
+      for (const event of [EVENTS.client.createRoom, EVENTS.client.joinRoom]) {
+        const error = nextError(client);
+        send(event, payload);
+        expect((await error).message).toBeTruthy();
+      }
+    }
+    // Still alive: a valid creation works.
+    expect(await createLobby(client)).toMatch(/^[A-Z]{4}$/);
+  });
+
+  it("refuses an empty or oversized token with invalidRequest (review of lot S)", async () => {
+    const client = await connect();
+    for (const token of ["", "x".repeat(200)]) {
+      const error = nextError(client);
+      client.emit(EVENTS.client.createRoom, { name: "Emma", token });
+      expect(await error).toEqual({ message: MESSAGES.invalidRequest });
+    }
+  });
+
+  it("accepts a room code typed in lower case with spaces (review of lot S)", async () => {
+    const [host, guest] = await Promise.all([connect(), connect()]);
+    const code = await createLobby(host);
+    const view = nextLobby(guest);
+    guest.emit(EVENTS.client.joinRoom, { code: ` ${code.toLowerCase()} `, ...bruno });
+    expect((await view).code).toBe(code);
+  });
+
+  it("deletes the first room when its only player creates another (review of lot S)", async () => {
+    const [host, visitor] = await Promise.all([connect(), connect()]);
+    const first = await createLobby(host);
+    const second = await createLobby(host);
+    expect(second).not.toBe(first);
+    const error = nextError(visitor);
+    visitor.emit(EVENTS.client.joinRoom, { code: first, ...emma });
+    expect(await error).toEqual({ message: MESSAGES.roomNotFound });
+  });
+
   it("keeps the room open when its only socket joins with a new token", async () => {
     const [host, visitor] = await Promise.all([connect(), connect()]);
     const code = await createLobby(host);
