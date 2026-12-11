@@ -205,7 +205,7 @@ describe("host skip", () => {
       ],
     });
     expect(canSkip(round, connected)).toBe(false);
-    expect(skip(round, "p1", "p1", connected, random)).toEqual(refusal(MESSAGES.cannotSkip));
+    expect(skip(round, "p1", "p1", connected, random)).toEqual(refusal(MESSAGES.wrongPhase));
   });
 
   it("draws when every living player abstains", () => {
@@ -372,5 +372,67 @@ describe("per-player views", () => {
     });
     expect(view.players.map((player) => player.location)).toEqual(["well", "chapel", "forge", "mill"]);
     expect(view.players.map((player) => player.alive)).toEqual([true, true, false, true]);
+  });
+});
+
+describe("review of lot R (fresh review, Antigravity Claude Opus)", () => {
+  it("picks a villager, never the werewolf, when the hunt is skipped", () => {
+    const round = startHunt(); // random () => 0 made p1 the werewolf
+    const connected = { p1: false, p2: true, p3: true, p4: true };
+    expect(skip(round, "p2", "p2", connected, () => 0)).toEqual(ok);
+    expect(round.victimId).toBe("p2"); // a naive pick among all four would be p1
+  });
+
+  it("shows seat positions, not hiding spots, in every day view (werewolf included)", () => {
+    const round = startDay(); // Alice and Bruno at the well, Chloe killed at the forge, Dario at the chapel
+    for (const id of ["p1", "p2", "p4"]) {
+      const view = viewFor(round, id, context);
+      expect(view.players.map((player) => player.location)).toEqual(["well", "forge", "forge", "mill"]);
+      const json = JSON.stringify(view);
+      for (const key of ["roles", "votes", "nightLocations", "voterId", "targetId", "hidingSpots"]) {
+        expect(json).not.toContain(`"${key}"`);
+      }
+    }
+    // Dario hid alone at the chapel: nobody else may learn it before the verdict.
+    expect(JSON.stringify(viewFor(round, "p1", context))).not.toContain("chapel");
+    expect(JSON.stringify(viewFor(round, "p2", context))).not.toContain("chapel");
+  });
+
+  it("checks the clues of the day view against hand-written values, not cluesFor", () => {
+    const round = startDay();
+    const bruno = viewFor(round, "p2", context);
+    expect(bruno.phase === "day" && bruno.clues).toEqual({
+      yourHidingSpot: "well",
+      sharedWith: ["p1"],
+      sawLeave: "p1",
+      witnessed: null,
+    });
+  });
+
+  it("answers alreadyDone before checking the new target or place", () => {
+    const round = startDay();
+    vote(round, "p2", "p1");
+    expect(vote(round, "p2", "nobody")).toEqual(refusal(MESSAGES.alreadyDone));
+    const night = startRound(players, random);
+    hide(night, "p2", "well");
+    expect(hide(night, "p2", "nowhere")).toEqual(refusal(MESSAGES.alreadyDone));
+  });
+
+  it("refuses a hunt from an unknown seat with notInRoom", () => {
+    expect(hunt(startHunt(), "p9", "p2")).toEqual(refusal(MESSAGES.notInRoom));
+  });
+
+  it("refuses a skip during the verdict with wrongPhase", () => {
+    const round = startDay();
+    vote(round, "p1", "p2");
+    vote(round, "p2", "p1");
+    vote(round, "p4", "p1");
+    expect(round.phase).toBe("verdict");
+    expect(skip(round, "p1", "p1", context.connected, random)).toEqual(refusal(MESSAGES.wrongPhase));
+  });
+
+  it("always sends connected as a boolean", () => {
+    const view = viewFor(startRound(players, random), "p1", { ...context, connected: { p1: true } });
+    expect(view.players.map((player) => player.connected)).toEqual([true, false, false, false]);
   });
 });

@@ -32,7 +32,7 @@ function seatLocation(player: RoundPlayer): LocationId {
 }
 
 export function startRound(players: RoundPlayer[], random: () => number): Round {
-  const werewolfId = players[Math.floor(random() * 4)].id;
+  const werewolfId = players[Math.floor(random() * players.length)].id;
   const roles: Round["roles"] = {};
   const locations: Round["locations"] = {};
   for (const player of players) {
@@ -70,10 +70,10 @@ function pendingPlayers(round: Round): RoundPlayer[] {
 export function hide(round: Round, playerId: PlayerId, location: unknown): Result {
   if (round.phase !== "hiding") return { ok: false, message: MESSAGES.wrongPhase };
   if (!Object.hasOwn(round.roles, playerId)) return { ok: false, message: MESSAGES.notInRoom };
-  if (!isLocationId(location)) return { ok: false, message: MESSAGES.unknownLocation };
   if (Object.hasOwn(round.hidingSpots, playerId)) {
     return { ok: false, message: MESSAGES.alreadyDone };
   }
+  if (!isLocationId(location)) return { ok: false, message: MESSAGES.unknownLocation };
   round.hidingSpots[playerId] = location;
   round.locations[playerId] = location;
   if (pendingPlayers(round).length === 0) round.phase = "hunt";
@@ -91,6 +91,7 @@ function startDay(round: Round, victimId: PlayerId): void {
 
 export function hunt(round: Round, playerId: PlayerId, victimId: unknown): Result {
   if (round.phase !== "hunt") return { ok: false, message: MESSAGES.wrongPhase };
+  if (!Object.hasOwn(round.roles, playerId)) return { ok: false, message: MESSAGES.notInRoom };
   if (round.roles[playerId] !== "werewolf") {
     return { ok: false, message: MESSAGES.notWerewolf };
   }
@@ -114,13 +115,13 @@ export function vote(round: Round, playerId: PlayerId, targetId: unknown): Resul
   if (round.phase !== "day") return { ok: false, message: MESSAGES.wrongPhase };
   if (!Object.hasOwn(round.roles, playerId)) return { ok: false, message: MESSAGES.notInRoom };
   if (playerId === round.victimId) return { ok: false, message: MESSAGES.deadCannotAct };
+  if (Object.hasOwn(round.votes, playerId)) return { ok: false, message: MESSAGES.alreadyDone };
   if (
     typeof targetId !== "string" || !Object.hasOwn(round.roles, targetId) ||
     targetId === playerId || targetId === round.victimId
   ) {
     return { ok: false, message: MESSAGES.invalidVote };
   }
-  if (Object.hasOwn(round.votes, playerId)) return { ok: false, message: MESSAGES.alreadyDone };
   round.votes[playerId] = targetId;
   if (pendingPlayers(round).length === 0) round.phase = "verdict";
   return { ok: true };
@@ -139,6 +140,7 @@ export function skip(
   random: () => number,
 ): Result {
   if (requesterId !== hostId) return { ok: false, message: MESSAGES.notHost };
+  if (round.phase === "verdict") return { ok: false, message: MESSAGES.wrongPhase };
   if (!canSkip(round, connected)) return { ok: false, message: MESSAGES.cannotSkip };
 
   if (round.phase === "hiding") {
@@ -210,7 +212,7 @@ export function viewFor(round: Round, playerId: PlayerId, ctx: ViewContext): Pla
       id,
       name,
       seat,
-      connected: ctx.connected[id],
+      connected: ctx.connected[id] === true,
       alive: id !== round.victimId,
       isHost: id === ctx.hostId,
       location: !night || id === playerId ? round.locations[id] : null,
