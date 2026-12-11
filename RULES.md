@@ -12,7 +12,11 @@ phase.
 
 - Exactly four seats. The creator is the host. A fifth join attempt is
   refused with "Salle complète (4/4)".
-- Before the round starts, a disconnected player frees their seat.
+- Before the round starts, a disconnected player frees their seat. A tab
+  reload counts as a disconnection: the player comes back on a free seat,
+  and the host role moves to the next seat if the host reloaded.
+- Opening the game in a second tab with the same session token (a duplicated
+  tab) takes the seat over; the first tab is told so and closed.
 - The host starts the round only when four players are present.
 
 ## Locations

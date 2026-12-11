@@ -57,8 +57,8 @@ The full rules, with what each player sees in each phase, are in
 - Language: TypeScript everywhere, Node.js 22 or newer (developed on 26).
 - Allowed libraries: `socket.io` and `socket.io-client` (rooms, reconnection),
   `three` (3D), `vite` (client dev server and build), `vitest` (tests),
-  `typescript`, `@types/node` (Node types for the compiler), `tsx` (run the
-  server in dev). Ask before adding any other
+  `typescript`, `@types/node` (Node types for the compiler), `jsdom` (DOM
+  for client tests), `tsx` (run the server in dev). Ask before adding any other
   dependency and check its licence.
 - Layout: `src/shared/` (network contract and types, imported by both sides),
   `src/server/` (rules and sockets), `src/client/` (UI and 3D scene),
@@ -217,3 +217,15 @@ The full rules, with what each player sees in each phase, are in
 - 2026-12-11: `@types/node` is allowed and pinned to Node 22, the CI version
   (origin: Claude needed Node types for the compiler; the contract review
   noticed the version gap).
+- 2026-12-11: `package.json` overrides `ws` to 8.23.2 under
+  `engine.io-client` because the pinned `~8.21.0` is hit by advisory
+  GHSA-37g9-w4hg-h9qr (memory DoS through pong frames); remove the override
+  once engine.io-client moves on (origin: Codex while building the lobby
+  server, checked by the fresh review).
+- 2026-12-11: `jsdom` joins the allowed list for the client DOM tests; it
+  needs Node 22.22.2 or newer (origin: the lobby client lot; flagged by the
+  fresh review because it was not on the list).
+- 2026-12-11: reloading a tab in the lobby, before the round, frees the seat
+  and the player re-joins as a new seat (the host role may pass to the next
+  seat); only during the round is the seat kept (origin: question from the
+  lobby server review, Claude kept RULES.md as written).
