@@ -13,6 +13,7 @@ import {
   characterSlots,
   lightingFor,
   locationPosition,
+  resolveHitLocation,
   seatColor,
   slotOffset,
 } from "../../../src/client/scene/layout";
@@ -262,5 +263,40 @@ describe("scene layout", () => {
   it("assigns four distinct colours to the four seats", () => {
     const colors = [1, 2, 3, 4].map((seat) => seatColor(seat));
     expect(new Set(colors).size).toBe(4);
+  });
+
+  it("maps landmark and character hits to the clicked location (null location is not clickable)", () => {
+    const dayView: DayView = {
+      phase: "day",
+      code: "ABCD",
+      you: { id: "p2", role: "villager", alive: true, location: "forge" },
+      players: makePlayers(["well", "forge", "chapel", "mill"], [true, true, false, true]),
+      canSkip: false,
+      victimId: "p3",
+      bodyLocation: "chapel",
+      clues: null,
+      votesCast: 0,
+      votersTotal: 3,
+      yourVote: null,
+    };
+
+    const hidingView: HidingView = {
+      phase: "hiding",
+      code: "ABCD",
+      you: { id: "p2", role: "villager", alive: true, location: "forge" },
+      players: makePlayers([null, "forge", null, null]),
+      canSkip: false,
+      yourHidingSpot: "forge",
+      hiddenCount: 1,
+    };
+
+    expect(resolveHitLocation({ kind: "location", locationId: "well" }, null)).toBe("well");
+    expect(resolveHitLocation({ kind: "player", playerId: "p2" }, dayView)).toBe("forge");
+    expect(resolveHitLocation({ kind: "player", playerId: "p3" }, dayView)).toBe("chapel");
+    expect(resolveHitLocation({ kind: "player", playerId: "p1" }, hidingView)).toBeNull();
+    expect(resolveHitLocation({ kind: "player", playerId: "p2" }, hidingView)).toBe("forge");
+    expect(resolveHitLocation({ kind: "player", playerId: "unknown" }, dayView)).toBeNull();
+    expect(resolveHitLocation({ kind: "player", playerId: "p2" }, null)).toBeNull();
+    expect(resolveHitLocation(null, dayView)).toBeNull();
   });
 });
