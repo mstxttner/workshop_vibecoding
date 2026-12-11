@@ -6,7 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { attachGame } from "../../src/server/socket";
 import type { LocationId } from "../../src/shared/locations";
 import { MESSAGES } from "../../src/shared/messages";
-import type { ClientToServerEvents, PlayerView, ServerToClientEvents } from "../../src/shared/protocol";
+import type {
+  ClientToServerEvents,
+  Clues,
+  PlayerId,
+  PlayerView,
+  Role,
+  ServerToClientEvents,
+} from "../../src/shared/protocol";
 
 type Client = Socket<ServerToClientEvents, ClientToServerEvents>;
 type ViewAt<Phase extends PlayerView["phase"]> = Extract<PlayerView, { phase: Phase }>;
@@ -54,6 +61,59 @@ async function refused(player: Player, message: string, send: () => void) {
     timeout: 1200,
     interval: 10,
   });
+}
+
+interface PacketCheck {
+  playerId: PlayerId;
+  role: Role;
+  ownVote?: PlayerId | null;
+  expectedClues?: Clues | null;
+  verdict?: ViewAt<"verdict">;
+}
+
+function assertPrivatePackets(
+  packets: Player["packets"],
+  { playerId, role, ownVote = null, expectedClues, verdict }: PacketCheck,
+): void {
+  let checked = 0;
+  let reachedVerdict = false;
+  for (const { event, args } of packets) {
+    const view = event === "view" ? (args[0] as PlayerView) : undefined;
+    if (verdict && view === verdict) {
+      reachedVerdict = true;
+      break;
+    }
+    checked += 1;
+    const payload = JSON.stringify(args);
+    expect(payload).not.toContain("test-token-");
+    if (role !== "werewolf") expect(payload).not.toContain("werewolf");
+    expect(payload).not.toMatch(/"(roles|votes|nightLocations)"\s*:/);
+    expect(payload.match(/"role"\s*:/g) ?? []).toHaveLength(view ? 1 : 0);
+    if (view?.phase !== "hunt") {
+      expect(payload).not.toMatch(/"hidingSpots"\s*:/);
+    }
+    if (!view) continue;
+    expect(view.you.id).toBe(playerId);
+    expect(view.you.role).toBe(view.phase === "lobby" ? null : role);
+    if (view.phase === "hiding" || view.phase === "hunt") {
+      expect(view.players.filter(({ id }) => id !== playerId).map(({ location }) => location))
+        .toEqual([null, null, null]);
+    }
+    if (view.phase === "hunt" && role !== "werewolf") {
+      expect(view.hidingSpots).toBeNull();
+    }
+    if (view.phase === "day") {
+      expect(view.yourVote === null || view.yourVote === ownVote).toBe(true);
+      if (expectedClues !== undefined) {
+        expect(view.clues).toEqual(expectedClues);
+      }
+      expect(payload.match(/"clues"\s*:/g)).toHaveLength(1);
+    }
+  }
+  expect(checked).toBeGreaterThan(0);
+  if (verdict) {
+    expect(reachedVerdict).toBe(true);
+  }
 }
 
 describe("Socket.IO round", () => {
@@ -174,28 +234,22 @@ describe("Socket.IO round", () => {
       players[witness].socket.emit("day:vote", { targetId: ids[wolf] });
     });
 
+    const expectedVotes: Record<number, PlayerId | null> = {
+      [wolf]: ids[companion],
+      [companion]: ids[witness],
+      [victim]: null,
+      [witness]: ids[wolf],
+    };
+
     for (const [index, player] of players.entries()) {
       const expectedClues = clues.find(([seat]) => seat === index)?.[1];
-      for (const { event, args } of player.packets) {
-        const view = event === "view" ? args[0] as PlayerView : undefined;
-        if (view === verdicts[index]) break;
-        const payload = JSON.stringify(args);
-        if (index !== wolf) expect(payload).not.toContain("werewolf");
-        expect(payload).not.toMatch(/"(roles|votes|nightLocations)"\s*:/);
-        expect(payload.match(/"role"\s*:/g) ?? []).toHaveLength(view ? 1 : 0);
-        if (!view) continue;
-        expect(view.you.id).toBe(ids[index]);
-        expect(view.you.role).toBe(view.phase === "lobby" ? null : initial[index].you.role);
-        if (view.phase === "hiding" || view.phase === "hunt") {
-          expect(view.players.filter(({ id }) => id !== ids[index]).map(({ location }) => location))
-            .toEqual([null, null, null]);
-        }
-        if (view.phase === "hunt" && index !== wolf) expect(view.hidingSpots).toBeNull();
-        if (view.phase === "day") {
-          expect(view.clues).toEqual(expectedClues);
-          expect(payload.match(/"clues"\s*:/g)).toHaveLength(1);
-        }
-      }
+      assertPrivatePackets(player.packets, {
+        playerId: ids[index],
+        role: initial[index].you.role!,
+        ownVote: expectedVotes[index],
+        expectedClues,
+        verdict: verdicts[index],
+      });
 
       expect(player.errors).toEqual(
         index === wolf ? [{ message: MESSAGES.alreadyDone }] :
@@ -265,7 +319,8 @@ describe("Socket.IO round", () => {
   it("keeps the disconnected host's seat, lets the next host skip and restores the role", async () => {
     const { players, code } = await fullLobby();
     const [host, nextHost, ...others] = players;
-    const [original] = await update(players, "hiding", () => host.socket.emit("round:start"));
+    const initial = await update(players, "hiding", () => host.socket.emit("round:start"));
+    const [original] = initial;
     const connected = [nextHost, ...others];
     for (const player of connected) {
       await update(players, "hiding", () => player.socket.emit("night:hide", { location: "mill" }));
@@ -284,6 +339,7 @@ describe("Socket.IO round", () => {
     await refused(others[0], MESSAGES.notHost, () => others[0].socket.emit("host:skip"));
     await update(connected, "hunt", () => nextHost.socket.emit("host:skip"));
 
+    const packetsBeforeReconnect = connected.map(({ packets }) => packets.length);
     const returning = await connect();
     const [resumed, current] = await update([returning, ...connected], "hunt", () => {
       returning.socket.emit("room:join", { code, ...identity("Alice"), name: "Emma" });
@@ -292,5 +348,16 @@ describe("Socket.IO round", () => {
     expect(resumed.players[0]).toMatchObject({ name: "Alice", connected: true, isHost: false });
     expect(current.players[1].isHost).toBe(true);
     expect(current.canSkip).toBe(false);
+
+    assertPrivatePackets(returning.packets, {
+      playerId: original.you.id,
+      role: original.you.role!,
+    });
+    for (const [index, player] of connected.entries()) {
+      assertPrivatePackets(player.packets.slice(packetsBeforeReconnect[index]), {
+        playerId: initial[index + 1].you.id,
+        role: initial[index + 1].you.role!,
+      });
+    }
   });
 });
