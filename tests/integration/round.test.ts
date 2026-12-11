@@ -193,12 +193,12 @@ describe("Socket.IO round", () => {
     const dawn = await update(players, "day", () => {
       players[wolf].socket.emit("night:hunt", { victimId: ids[victim] });
     });
-    const clues = [
+    const clues: [number, Clues | null][] = [
       [wolf, { yourHidingSpot: "well", sharedWith: [ids[companion]], sawLeave: null, witnessed: null }],
       [companion, { yourHidingSpot: "well", sharedWith: [ids[wolf]], sawLeave: ids[wolf], witnessed: null }],
       [victim, null],
       [witness, { yourHidingSpot: "forge", sharedWith: [ids[victim]], sawLeave: null, witnessed: ids[wolf] }],
-    ] as const;
+    ];
     for (const [index, privateClues] of clues) {
       expect(dawn[index].clues).toEqual(privateClues);
       expect(dawn[index]).toMatchObject({ victimId: ids[victim], bodyLocation: "forge", votesCast: 0 });
