@@ -518,6 +518,7 @@ describe("configurable capacity rounds (up to 32 players)", () => {
     // p5 hid at well with werewolf p1 who killed at chapel -> p5 saw p1 leave.
     expect(dayView.phase === "day" && dayView.clues?.sawLeave).toBe("p1");
 
+    vi.setSystemTime(Date.now() + 60_000);
     // All 31 living players vote for p1 (except p1 votes for p2).
     expect(vote(round, "p1", "p2")).toEqual(ok);
     for (let seat = 2; seat <= 30; seat += 1) {

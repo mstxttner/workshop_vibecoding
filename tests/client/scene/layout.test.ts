@@ -462,6 +462,7 @@ describe("scene layout", () => {
       victimId: "p32",
       bodyLocation: "mill",
       clues: null,
+      voteDelayMs: 0,
       votesCast: 0,
       votersTotal: 31,
       yourVote: null,

@@ -553,7 +553,9 @@ describe("Socket.IO round", () => {
     for (const view of dawn) {
       expect(view.votersTotal).toBe(5);
       expect(view.bodyLocation).toBe("forge");
+      expect(view.voteDelayMs).toBe(60_000);
     }
+    gameTime += 60_000;
 
     const livingIndices = players.map((_, index) => index).filter((index) => index !== victim);
     const targetForWolf = livingIndices.find((index) => index !== wolf)!;
