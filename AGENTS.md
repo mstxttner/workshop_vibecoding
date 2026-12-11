@@ -78,7 +78,7 @@ The full rules, with what each player sees in each phase, are in
 ## Style
 
 - Code, comments, commits and docs in English; every text shown to players in
-  French.
+  French. Exception: README.md is in French, for the players.
 - Simple, readable code that a student can explain: plain functions and
   objects, no clever abstractions, no class hierarchies unless needed.
 - Never fail silently: a refused action gets a clear message for the player.
@@ -174,8 +174,9 @@ The full rules, with what each player sees in each phase, are in
 
 ### Step 4: demo and delivery
 - Goal: a demo-ready build and a delivery PR.
-- Done when: `npm test` passes, a four-tab demo covers the whole flow, two
-  devices play through the shared tunnel URL, and the `dev` to `main` PR is
+- Done when: `npm test` passes in CI on ubuntu, windows and macos; the game is
+  played on at least one phone with touch and one desktop browser through the
+  tunnel; a four-tab demo covers the whole flow, and the `dev` to `main` PR is
   open with `RETRO.md` and the presentation notes.
 
 ## Decisions made along the way
@@ -242,3 +243,7 @@ The full rules, with what each player sees in each phase, are in
   up to date with the state, the standing rules and the next steps (origin:
   Matheo, "si tu tombes vers les 5% tu transmets a un autre orchestrateur
   codex 6.2 Sol High et tu expliques tout").
+- 2026-12-11: the game must work cross-platform: desktop browsers on Windows,
+  macOS and Linux and phones with touch (iOS Safari, Android Chrome);
+  `npm test` must pass on Windows, macOS and Linux in CI (origin: Matheo
+  during step 3, "l'objectif c'est aussi que ce soit cross platform").

@@ -24,6 +24,7 @@ import {
   type CharacterVisual,
   type LandmarkVisual,
 } from "./primitives";
+import { createTouchTapTracker, pointerToNdc } from "./pointer";
 
 export interface SceneHandlers {
   onLocationClick(location: LocationId): void;
@@ -73,9 +74,12 @@ export function createVillageScene(
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(width, height);
+  const previousContainerTouchAction = container.style.touchAction;
+  container.style.touchAction = "none";
   renderer.domElement.style.display = "block";
   renderer.domElement.style.width = "100%";
   renderer.domElement.style.height = "100%";
+  renderer.domElement.style.touchAction = "none";
   container.appendChild(renderer.domElement);
 
   // Scene lights updated per game phase
@@ -135,12 +139,13 @@ export function createVillageScene(
 
   const raycaster = new THREE.Raycaster();
   const pointerNdc = new THREE.Vector2();
+  const tapTracker = createTouchTapTracker();
 
-  function pickLocation(event: MouseEvent): LocationId | null {
+  function pickLocation(event: { clientX: number; clientY: number }): LocationId | null {
     const rect = renderer.domElement.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) return null;
-    pointerNdc.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-    pointerNdc.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+    const ndc = pointerToNdc(event.clientX, event.clientY, rect);
+    if (!ndc) return null;
+    pointerNdc.set(ndc.x, ndc.y);
 
     raycaster.setFromCamera(pointerNdc, camera);
     const hits = raycaster.intersectObjects([...landmarkGroups, charactersRoot], true);
@@ -164,6 +169,10 @@ export function createVillageScene(
 
   function onPointerMove(event: PointerEvent): void {
     if (disposed) return;
+    if (event.pointerType === "touch") {
+      tapTracker.onPointerMove(event.pointerType, event.pointerId, event.clientX, event.clientY);
+      return;
+    }
     const next = pickLocation(event);
     if (next !== hoveredLocation) {
       hoveredLocation = next;
@@ -179,8 +188,41 @@ export function createVillageScene(
     }
   }
 
+  function onPointerDown(event: PointerEvent): void {
+    if (disposed) return;
+    tapTracker.onPointerDown(
+      event.pointerType,
+      event.pointerId,
+      event.isPrimary,
+      event.clientX,
+      event.clientY,
+    );
+  }
+
+  function onPointerUp(event: PointerEvent): void {
+    if (disposed) return;
+    const isTap = tapTracker.onPointerUp(
+      event.pointerType,
+      event.pointerId,
+      event.clientX,
+      event.clientY,
+      performance.now(),
+    );
+    if (!isTap) return;
+    const hit = pickLocation(event);
+    if (hit) {
+      handlers.onLocationClick(hit);
+    }
+  }
+
+  function onPointerCancel(event: PointerEvent): void {
+    if (disposed) return;
+    tapTracker.onPointerCancel(event.pointerId, performance.now());
+  }
+
   function onClick(event: MouseEvent): void {
     if (disposed) return;
+    if (tapTracker.shouldIgnoreClick(performance.now())) return;
     const hit = pickLocation(event);
     if (hit) {
       handlers.onLocationClick(hit);
@@ -189,6 +231,9 @@ export function createVillageScene(
 
   renderer.domElement.addEventListener("pointermove", onPointerMove);
   renderer.domElement.addEventListener("pointerleave", onPointerLeave);
+  renderer.domElement.addEventListener("pointerdown", onPointerDown);
+  renderer.domElement.addEventListener("pointerup", onPointerUp);
+  renderer.domElement.addEventListener("pointercancel", onPointerCancel);
   renderer.domElement.addEventListener("click", onClick);
 
   let resizeObserver: ResizeObserver | null = null;
@@ -332,8 +377,12 @@ export function createVillageScene(
 
     renderer.domElement.removeEventListener("pointermove", onPointerMove);
     renderer.domElement.removeEventListener("pointerleave", onPointerLeave);
+    renderer.domElement.removeEventListener("pointerdown", onPointerDown);
+    renderer.domElement.removeEventListener("pointerup", onPointerUp);
+    renderer.domElement.removeEventListener("pointercancel", onPointerCancel);
     renderer.domElement.removeEventListener("click", onClick);
 
+    container.style.touchAction = previousContainerTouchAction;
     disposeObject3D(scene, { disposeSharedSpriteGeometry: true });
     characters.clear();
     renderer.dispose();

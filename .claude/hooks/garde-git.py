@@ -59,7 +59,8 @@ def current_branch(cwd):
     try:
         # symbolic-ref also works on a branch with no commit yet.
         out = subprocess.run(["git", "symbolic-ref", "--short", "HEAD"],
-                             cwd=cwd, capture_output=True, text=True)
+                             cwd=cwd, capture_output=True, text=True,
+                             encoding="utf-8", errors="replace")
     except OSError:
         return ""
     return out.stdout.strip()
@@ -69,7 +70,8 @@ def upstream_branch(branch, cwd):
     """The branch a bare push may target through the upstream config."""
     try:
         out = subprocess.run(["git", "config", "branch." + branch + ".merge"],
-                             cwd=cwd, capture_output=True, text=True)
+                             cwd=cwd, capture_output=True, text=True,
+                             encoding="utf-8", errors="replace")
     except OSError:
         return ""
     return branch_name(out.stdout.strip(), cwd)
@@ -154,7 +156,15 @@ def check_segment(words, cwd):
         check_push(rest[1:], cwd)
 
 
+def configure_utf8():
+    """Keep stdin/stderr in UTF-8 even on Windows legacy code pages."""
+    for stream in (sys.stdin, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
+
+
 def main():
+    configure_utf8()
     try:
         payload = json.load(sys.stdin)
     except ValueError:

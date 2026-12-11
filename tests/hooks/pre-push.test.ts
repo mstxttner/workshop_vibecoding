@@ -10,6 +10,7 @@ const HOOKS_DIR = join(process.cwd(), ".githooks");
 
 function git(cwd: string, ...args: string[]) {
   const result = spawnSync("git", args, { cwd, encoding: "utf8" });
+  if (result.error) throw result.error;
   return { code: result.status, stderr: result.stderr, stdout: result.stdout };
 }
 
