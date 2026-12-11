@@ -39,6 +39,10 @@ Why: play one quick, tense round together without cards or a game master.
 
 ## Game rules
 
+Design principle: the game is decided by voice, bluff and questions, like
+the werewolf card game. Clues exist to feed the discussion on Discord; they
+never settle the round on their own, and some luck is accepted.
+
 The full rules, with what each player sees in each phase, are in
 [RULES.md](RULES.md). Read it before touching game logic. In short:
 
@@ -126,7 +130,8 @@ The full rules, with what each player sees in each phase, are in
 - Ask before installing a dependency.
 - No real personal data in code, tests, examples or pasted logs: fictional
   names and identifiers only.
-- Keep normal permissions; never use a "skip all permissions" mode.
+- Permission mode: see the 2026-12-11 decision below; the hooks are the
+  mechanical safeguard either way.
 
 ## Roadmap
 
@@ -180,3 +185,15 @@ The full rules, with what each player sees in each phase, are in
 - 2026-12-11: AGENTS.md is the single source of truth; CLAUDE.md only imports
   it so Claude Code and Codex read the same rules (origin: Claude, because
   several providers work on this repo).
+- 2026-12-11: the game is decided by voice, bluff and questions like the card
+  game; clues only feed the discussion and luck is accepted (origin: Matheo
+  after the framing summary: "le but c'est que ca passe par le vocal, le bluff
+  et les questions comme un vrai jeu de cartes loup garou, c'est ca la base").
+- 2026-12-11: the host can only skip disconnected players, so a villager host
+  cannot make the hunt random (origin: risk raised by Claude in the framing
+  summary, fix requested by Matheo).
+- 2026-12-11: the rules moved to RULES.md to keep this file short (origin:
+  Claude noticed AGENTS.md had grown to 270 lines; Matheo asked to fix it).
+- 2026-12-11: Matheo keeps this agent session in "bypass permissions" mode,
+  against the workshop rule; deviation accepted and logged for RETRO.md
+  (origin: Matheo, "le bypass on s'en tape").
