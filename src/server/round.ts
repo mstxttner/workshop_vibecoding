@@ -1,4 +1,4 @@
-import { isLocationId, LOCATION_IDS } from "../shared/locations";
+import { isLocationId, locationForSeat } from "../shared/locations";
 import type { LocationId } from "../shared/locations";
 import { MESSAGES } from "../shared/messages";
 import type { Clues, Outcome, PlayerId, PlayerView, Role } from "../shared/protocol";
@@ -31,7 +31,7 @@ export interface ViewContext {
 }
 
 function seatLocation(player: RoundPlayer): LocationId {
-  return LOCATION_IDS[player.seat - 1];
+  return locationForSeat(player.seat);
 }
 
 export function startRound(players: RoundPlayer[], random: () => number): Round {
