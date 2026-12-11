@@ -77,6 +77,18 @@ describe("night", () => {
     expect(hide(round, "p4", "mill")).toEqual(refusal(MESSAGES.wrongPhase));
   });
 
+  it("does not accept moves, hiding picks or votes from outside the four seats", () => {
+    const night = startRound(players, random);
+    expect(hide(night, "p5", "well")).toEqual(refusal(MESSAGES.notInRoom));
+    expect(night.hidingSpots).toEqual({});
+
+    const day = startDay();
+    expect(move(day, "p5", "well")).toEqual(refusal(MESSAGES.notInRoom));
+    expect(vote(day, "p5", "p1")).toEqual(refusal(MESSAGES.notInRoom));
+    expect(day.locations).not.toHaveProperty("p5");
+    expect(day.votes).toEqual({});
+  });
+
   it("refuses a hunt before hiding is done and accepts only the werewolf's choice of a villager", () => {
     expect(hunt(startRound(players, random), "p1", "p3")).toEqual(refusal(MESSAGES.wrongPhase));
     const round = startHunt();
@@ -166,7 +178,7 @@ describe("host skip", () => {
 
   it("skips the hunt only for a disconnected werewolf and picks a random villager", () => {
     const round = startHunt();
-    const connected = { ...context.connected, p2: false };
+    const connected: ViewContext["connected"] = { ...context.connected, p2: false };
     expect(skip(round, "p4", "p4", connected, random)).toEqual(refusal(MESSAGES.cannotSkip));
     connected.p1 = false;
     expect(skip(round, "p4", "p4", connected, () => 0.99)).toEqual(ok);
