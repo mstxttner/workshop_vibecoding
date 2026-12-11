@@ -17,14 +17,14 @@ English; every text shown to players is in French.
 
 - Go fast; use as many agents in worktrees as useful ("fais autant d'agents
   qu'il faut en worktree"), within quotas.
-- You may merge PRs into `dev` and `dev` into `main` yourself, only when
-  `npm test`, the CI check `test` and a fresh-session review are green and
-  handled.
+- You may merge PRs into `dev` and `dev` into `main` yourself when
+  `npm test` and all four required CI checks are green and a fresh-session
+  review has been handled.
 - No `Co-Authored-By` and no "Generated with" line in commits or PRs; commits
   go out under Matheo's git identity. Who did what is recorded in RETRO.md and
   docs/preuves.md instead.
 - Never force push. Never push to `main` or `dev` directly (both are protected
-  on GitHub: PR required, check `test` required, admins included; merge
+  on GitHub: PR and all four checks required, admins included; merge
   commits only, history preserved).
 - Many small Conventional Commits; failing test first, keep its real output;
   a PR readable in five minutes (split big lots).
@@ -141,3 +141,70 @@ merges) and about 187 green tests.
   code (#10) passed against it at once and caught three injected bugs.
 - Quotas: at ~16:20 the orchestrator reduced parallelism (Claude 31 %, Codex
   37 %, Antigravity Claude/GPT blocked) and sent the remaining lots to Gemini.
+
+## Update 2026-12-11 ~17:30 (Claude at 8 %: handover now)
+
+### New state
+
+- Merged since the first version: #15 (this handoff), #16 (round played from
+  the 3D village), #17 (release of step 3 to `main`), #18 (cross-platform).
+- `main` holds steps 0 to 3. `dev` = `main` + #18. About 219 green tests.
+- Required checks on `main` and `dev` are now four: `test`, `test (ubuntu-latest)`,
+  `test (windows-latest)`, `test (macos-latest)` (CI matrix on three OS plus an
+  aggregator job; a fresh review showed the aggregator alone could pass when a
+  matrix leg was cancelled).
+- New decision from Matheo (in AGENTS.md): the game must be cross-platform
+  (desktop browsers on Windows/macOS/Linux, phones with touch); the step 4
+  "Done when" was extended accordingly. #18 added touch support
+  (`touch-action`, tap vs drag tracker in `src/client/scene/pointer.ts`),
+  Windows-safe tests, `.gitattributes`, a French README (exception noted in
+  AGENTS.md), and `server.allowedHosts: [".trycloudflare.com"]` in
+  `vite.config.ts`.
+- `cloudflared` 2026.12.0 is installed (Matheo agreed).
+- No lot agent is running.
+
+### Next steps, in order
+
+1. Merge this handoff branch (`docs/handoff-2`) through a PR to `dev` when
+   the four checks are green.
+2. Step 4 remote play: `npm run dev`, then `cloudflared tunnel --url
+   http://localhost:<port Vite prints>`; give Matheo the trycloudflare URL;
+   he joins from his phone while tabs on the Mac fill the other seats. Open
+   the public URL in at least one Mac tab too, then play a full round. Record
+   the phone model and browser, the desktop browser, and the result in
+   `docs/preuves.md`. Stop the tunnel afterwards.
+3. Matheo should also check by hand: five tabs for step 1, four tabs for
+   step 3 (open tabs independently, not duplicated).
+4. `RETRO.md` with real numbers and the workshop self-observation grid (see
+   the first part of this file).
+5. Presentation, as Matheo asked: a short pitch deck that reuses the graphic
+   style of the workshop PDF (`~/Downloads/Workshop_vibecoding.pdf`:
+   background, cover "WORKSHOP VIBECODING / < BUILT BY YOU. FOR YOU. />",
+   first pages), adapted to Loup Garou, with game excerpts (screenshots of the
+   lobby, night, the body at dawn, the verdict, the 3D village), the game
+   rules (hiding, hunt, dawn clues, vote, verdict; "voice, bluff and
+   questions"), and a "flex" section with big stats (PRs, commits, tests,
+   agents and providers in parallel, worktrees, fresh reviews and remarks
+   fixed, mutation checks, CI on three OS, hook blocks, limits hit). Every
+   number must be real and sourced (git, gh, docs/preuves.md, RETRO.md).
+   Matheo's words: "reprends le style graphique autour et du fond et des
+   premières pages ... fais-en un petit pitch et mets des extraits du jeu" and
+   "avec les rules etc, et mets des trucs de flexeur/larper avec des stats".
+6. Final release PR `dev` -> `main` with RETRO.md and the presentation.
+
+### Evidence to add to docs/preuves.md
+
+- Step 3 wiring (#16): red `tsc` TS2305/TS2307 and `5 failed | 7 passed (12)`
+  -> 197; four-tab check by the lot agent (room JPBB, Dario werewolf, Bruno's
+  body at the Forge in all tabs, private clues per tab, moves by clicking,
+  verdict everywhere, phone width). Review (Codex): double click sent two
+  hiding choices; actions sent while reconnecting; fixed red first -> 200.
+- Cross-platform (#18): reds for cp1252 stderr (`Bloqu�`), missing
+  pointer module, `allowedHosts` undefined, tap round trip, synthetic click
+  after a drag (`expected 1 to be +0`), settings hook without python fallback
+  -> 219; first real Windows CI run green. Review (Codex): 2 blocking (CI
+  aggregator could pass on a cancelled leg -> four required checks; tunnel
+  403 -> allowedHosts), 2 to fix, 2 suggestions, all handled.
+- Limits: Claude orchestrator session went 73 % -> 8 % over the afternoon;
+  Codex session 37 % at 16:20; Antigravity Claude/GPT pool blocked from
+  ~15:05 for 5 hours; Gemini carried the late lots.
