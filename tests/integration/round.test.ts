@@ -422,4 +422,73 @@ describe("Socket.IO round", () => {
       });
     }
   });
+
+  it("lets the host skip a disconnected voter during the day and records an abstention", async () => {
+    const { players } = await fullLobby();
+    const initial = await update(players, "hiding", () => players[0].socket.emit("round:start"));
+    const wolf = initial.findIndex((view) => view.you.role === "werewolf");
+    const ids = initial.map(({ you }) => you.id);
+    const victim = players.findIndex((_, index) => index !== wolf);
+    const [firstVoter, secondVoter, absentVoter] = players
+      .map((_, index) => index)
+      .filter((index) => index !== victim);
+
+    for (const [index, player] of players.entries()) {
+      await update(players, index === 3 ? "hunt" : "hiding", () => {
+        player.socket.emit("night:hide", { location: "well" });
+      });
+    }
+    await update(players, "day", () => {
+      players[wolf].socket.emit("night:hunt", { victimId: ids[victim] });
+    });
+
+    await update(players, "day", () => {
+      players[firstVoter].socket.emit("day:vote", { targetId: ids[absentVoter] });
+    });
+    const beforeDisconnect = await update(players, "day", () => {
+      players[secondVoter].socket.emit("day:vote", { targetId: ids[absentVoter] });
+    });
+    expect(beforeDisconnect.every((view) => !view.canSkip)).toBe(true);
+
+    const connectedIndices = players
+      .map((_, index) => index)
+      .filter((index) => index !== absentVoter);
+    const connected = connectedIndices.map((index) => players[index]);
+    const afterDisconnect = await update(connected, "day", () => {
+      players[absentVoter].socket.disconnect();
+    });
+    const hostPos = afterDisconnect.findIndex((view) => (
+      view.players.find(({ id }) => id === view.you.id)?.isHost
+    ));
+    expect(hostPos).toBeGreaterThanOrEqual(0);
+    expect(afterDisconnect[hostPos].canSkip).toBe(true);
+
+    const verdicts = await update(connected, "verdict", () => {
+      connected[hostPos].socket.emit("host:skip");
+    });
+
+    const expectedVotes: Record<number, PlayerId | null> = {
+      [firstVoter]: ids[absentVoter],
+      [secondVoter]: ids[absentVoter],
+      [victim]: null,
+    };
+    for (const [pos, playerIndex] of connectedIndices.entries()) {
+      assertPrivatePackets(connected[pos].packets, {
+        playerId: ids[playerIndex],
+        role: initial[playerIndex].you.role!,
+        ownVote: expectedVotes[playerIndex],
+        verdict: verdicts[pos],
+      });
+      expect(verdicts[pos]).toMatchObject({
+        outcome: absentVoter === wolf ? "villagers" : "werewolf",
+        eliminatedId: ids[absentVoter],
+      });
+      expect(verdicts[pos].votes).toHaveLength(3);
+      expect(verdicts[pos].votes).toEqual(expect.arrayContaining([
+        { voterId: ids[firstVoter], targetId: ids[absentVoter] },
+        { voterId: ids[secondVoter], targetId: ids[absentVoter] },
+        { voterId: ids[absentVoter], targetId: null },
+      ]));
+    }
+  });
 });
