@@ -31,6 +31,10 @@ function nextLobby(client: Client, playerCount?: number): Promise<LobbyView> {
   });
 }
 
+function nextError(client: Client): Promise<{ message: string }> {
+  return new Promise((resolve) => client.once(EVENTS.server.error, resolve));
+}
+
 describe("Socket.IO lobby", () => {
   let game: ReturnType<typeof attachGame>;
   let serverUrl: string;
@@ -100,21 +104,21 @@ describe("Socket.IO lobby", () => {
       expect(JSON.stringify(view)).not.toContain("test-token-");
     }
 
-    const error = once(fifth, EVENTS.server.error);
+    const error = nextError(fifth);
     fifth.emit(EVENTS.client.joinRoom, { code, ...emma });
-    expect(await error).toEqual([{ message: "Salle complète (4/4)" }]);
+    expect(await error).toEqual({ message: "Salle complète (4/4)" });
   });
 
   it("refuses an unknown room code and an invalid creator name", async () => {
     const client = await connect();
 
-    const unknownRoom = once(client, EVENTS.server.error);
+    const unknownRoom = nextError(client);
     client.emit(EVENTS.client.joinRoom, { code: "ABCD", ...emma });
-    expect(await unknownRoom).toEqual([{ message: MESSAGES.roomNotFound }]);
+    expect(await unknownRoom).toEqual({ message: MESSAGES.roomNotFound });
 
-    const invalidName = once(client, EVENTS.server.error);
+    const invalidName = nextError(client);
     client.emit(EVENTS.client.createRoom, { ...emma, name: " " });
-    expect(await invalidName).toEqual([{ message: MESSAGES.nameRequired }]);
+    expect(await invalidName).toEqual({ message: MESSAGES.nameRequired });
   });
 
   it("reuses a seat on a second connection and frees it when that connection leaves", async () => {
@@ -146,8 +150,21 @@ describe("Socket.IO lobby", () => {
     await disconnected;
 
     const visitor = await connect();
-    const error = once(visitor, EVENTS.server.error);
+    const error = nextError(visitor);
     visitor.emit(EVENTS.client.joinRoom, { code, ...emma });
-    expect(await error).toEqual([{ message: MESSAGES.roomNotFound }]);
+    expect(await error).toEqual({ message: MESSAGES.roomNotFound });
+  });
+
+  it("keeps the room open when its only socket joins with a new token", async () => {
+    const [host, visitor] = await Promise.all([connect(), connect()]);
+    const code = await createLobby(host);
+
+    const newSeat = nextLobby(host);
+    host.emit(EVENTS.client.joinRoom, { code, ...bruno });
+    expect((await newSeat).players).toMatchObject([{ id: "p2", isHost: true }]);
+
+    const reply = Promise.race([nextLobby(visitor), nextError(visitor)]);
+    visitor.emit(EVENTS.client.joinRoom, { code, ...emma });
+    expect(await reply).toMatchObject({ players: [{ id: "p1" }, { id: "p2" }] });
   });
 });

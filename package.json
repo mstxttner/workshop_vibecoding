@@ -4,16 +4,23 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "dev": "vite",
     "test": "tsc -p . && vitest run",
     "prepare": "git config core.hooksPath .githooks",
     "typecheck": "tsc -p ."
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "socket.io-client": "^4.8.4",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2",
+    "vite": "^8.4.2",
     "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=22.12.0"
+  },
+  "dependencies": {
+    "socket.io": "^4.8.4"
   }
 }
