@@ -60,6 +60,23 @@ describe("garde-git hook: blocked commands", () => {
     expect(stderr).toContain("Bloqué par le hook garde-git");
   });
 
+  it("blocks a bare push whose upstream is main (review remark B1)", () => {
+    const dir = repoOnBranch("feature/sneaky");
+    spawnSync("git", ["config", "branch.feature/sneaky.remote", "origin"], { cwd: dir });
+    spawnSync("git", ["config", "branch.feature/sneaky.merge", "refs/heads/main"], { cwd: dir });
+    spawnSync("git", ["config", "push.default", "upstream"], { cwd: dir });
+    const { code, stderr } = runHook("git push", dir);
+    expect(code).toBe(2);
+    expect(stderr).toContain("Bloqué par le hook garde-git");
+  });
+
+  it("resolves HEAD inside the directory given with -C (review remark B1)", () => {
+    const dir = repoOnBranch("main");
+    const { code, stderr } = runHook(`git -C ${dir} push origin HEAD`, tmpdir());
+    expect(code).toBe(2);
+    expect(stderr).toContain("Bloqué par le hook garde-git");
+  });
+
   it("blocks pushing HEAD while the current branch is dev", () => {
     const { code, stderr } = runHook("git push origin HEAD", repoOnBranch("dev"));
     expect(code).toBe(2);
@@ -74,6 +91,8 @@ describe("garde-git hook: allowed commands", () => {
     "git push origin feature/dev-tools",
     "git push origin docs/cadrage:docs/cadrage",
     "cat .env.example",
+    "git check-ignore .env",
+    "echo .env",
     "git log --oneline main",
     "echo 'git push origin main'",
     `echo '{"tool_input": {"command": "git push origin main"}}' | python3 .claude/hooks/garde-git.py`,
