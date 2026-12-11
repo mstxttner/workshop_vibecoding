@@ -334,7 +334,7 @@ export function createVillageScene(
     renderer.domElement.removeEventListener("pointerleave", onPointerLeave);
     renderer.domElement.removeEventListener("click", onClick);
 
-    disposeObject3D(scene);
+    disposeObject3D(scene, { disposeSharedSpriteGeometry: true });
     characters.clear();
     renderer.dispose();
     renderer.domElement.remove();

@@ -569,18 +569,39 @@ export function buildCharacterVisual(slot: CharacterSlot, initialPos: THREE.Vect
   };
 }
 
+function disposeMaterials(material: THREE.Material | THREE.Material[]): void {
+  const materials = Array.isArray(material) ? material : [material];
+  for (const mat of materials) {
+    if ("map" in mat && mat.map instanceof THREE.Texture) {
+      mat.map.dispose();
+    }
+    mat.dispose();
+  }
+}
+
 // Recursively release geometries, materials and textures of a Three.js object subtree.
-export function disposeObject3D(root: THREE.Object3D): void {
+// Three.js shares one internal BufferGeometry across all Sprites, so leave it intact
+// when removing individual characters and only dispose it on full scene teardown.
+export function disposeObject3D(
+  root: THREE.Object3D,
+  options: { disposeSharedSpriteGeometry?: boolean } = {},
+): void {
+  const disposeSpriteGeometry = options.disposeSharedSpriteGeometry ?? false;
+  const disposedGeometries = new Set<THREE.BufferGeometry>();
+
   root.traverse((obj) => {
-    if (obj instanceof THREE.Mesh || obj instanceof THREE.Sprite) {
-      obj.geometry.dispose();
-      const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
-      for (const mat of materials) {
-        if ("map" in mat && mat.map instanceof THREE.Texture) {
-          mat.map.dispose();
-        }
-        mat.dispose();
+    if (obj instanceof THREE.Mesh) {
+      if (!disposedGeometries.has(obj.geometry)) {
+        disposedGeometries.add(obj.geometry);
+        obj.geometry.dispose();
       }
+      disposeMaterials(obj.material);
+    } else if (obj instanceof THREE.Sprite) {
+      if (disposeSpriteGeometry && !disposedGeometries.has(obj.geometry)) {
+        disposedGeometries.add(obj.geometry);
+        obj.geometry.dispose();
+      }
+      disposeMaterials(obj.material);
     }
   });
 }
