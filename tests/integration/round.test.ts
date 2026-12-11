@@ -96,8 +96,8 @@ function assertPrivatePackets(
     expect(view.you.id).toBe(playerId);
     expect(view.you.role).toBe(view.phase === "lobby" ? null : role);
     if (view.phase === "hiding" || view.phase === "hunt") {
-      expect(view.players.filter(({ id }) => id !== playerId).map(({ location }) => location))
-        .toEqual([null, null, null]);
+      expect(view.players.filter(({ id }) => id !== playerId).every(({ location }) => location === null))
+        .toBe(true);
     }
     if (view.phase === "hunt" && role !== "werewolf") {
       expect(view.hidingSpots).toBeNull();
@@ -499,6 +499,89 @@ describe("Socket.IO round", () => {
         { voterId: ids[secondVoter], targetId: ids[absentVoter] },
         { voterId: ids[absentVoter], targetId: null },
       ]));
+    }
+  });
+
+  it("starts a 6-player room only when full and plays a private round to verdict", async () => {
+    const host = await connect();
+    const [{ code }] = await update([host], "lobby", () => {
+      host.socket.emit("room:create", { name: "Joueur 1", token: "tok-r6-1", maxPlayers: 6 });
+    });
+
+    const players = [host];
+    for (let seat = 2; seat <= 5; seat += 1) {
+      const guest = await connect();
+      players.push(guest);
+      await update(players, "lobby", () => {
+        guest.socket.emit("room:join", { code, name: `Joueur ${seat}`, token: `tok-r6-${seat}` });
+      });
+    }
+
+    // Cannot start with 5/6 players.
+    await refused(host, "Il faut 6 joueurs pour lancer la partie.", () => {
+      host.socket.emit("round:start");
+    });
+
+    const sixth = await connect();
+    players.push(sixth);
+    await update(players, "lobby", () => {
+      sixth.socket.emit("room:join", { code, name: "Joueur 6", token: "tok-r6-6" });
+    });
+
+    const initial = await update(players, "hiding", () => host.socket.emit("round:start"));
+    const wolf = initial.findIndex((view) => view.you.role === "werewolf");
+    expect(initial.filter((view) => view.you.role === "werewolf")).toHaveLength(1);
+    expect(initial.filter((view) => view.you.role === "villager")).toHaveLength(5);
+
+    // A 7th player cannot join during the active 6-player round.
+    const outsider = await connect();
+    await refused(outsider, "Salle complète (6/6)", () => {
+      outsider.socket.emit("room:join", { code, name: "Joueur 7", token: "tok-r6-7" });
+    });
+
+    const ids = initial.map(({ you }) => you.id);
+    const victim = players.findIndex((_, index) => index !== wolf);
+    for (const [index, player] of players.entries()) {
+      await update(players, index === players.length - 1 ? "hunt" : "hiding", () => {
+        player.socket.emit("night:hide", { location: index === victim ? "forge" : "well" });
+      });
+    }
+
+    const dawn = await update(players, "day", () => {
+      players[wolf].socket.emit("night:hunt", { victimId: ids[victim] });
+    });
+    for (const view of dawn) {
+      expect(view.votersTotal).toBe(5);
+      expect(view.bodyLocation).toBe("forge");
+    }
+
+    const livingIndices = players.map((_, index) => index).filter((index) => index !== victim);
+    const targetForWolf = livingIndices.find((index) => index !== wolf)!;
+    let verdicts: ViewAt<"verdict">[] = [];
+    for (const [step, voterIndex] of livingIndices.entries()) {
+      const targetId = voterIndex === wolf ? ids[targetForWolf] : ids[wolf];
+      if (step === livingIndices.length - 1) {
+        verdicts = await update(players, "verdict", () => {
+          players[voterIndex].socket.emit("day:vote", { targetId });
+        });
+      } else {
+        await update(players, "day", () => {
+          players[voterIndex].socket.emit("day:vote", { targetId });
+        });
+      }
+    }
+
+    for (const [index, player] of players.entries()) {
+      assertPrivatePackets(player.packets, {
+        playerId: ids[index],
+        role: initial[index].you.role!,
+        ownVote: index === victim ? null : index === wolf ? ids[targetForWolf] : ids[wolf],
+        verdict: verdicts[index],
+      });
+      expect(verdicts[index].outcome).toBe("villagers");
+      expect(verdicts[index].eliminatedId).toBe(ids[wolf]);
+      expect(verdicts[index].roles).toHaveLength(6);
+      expect(verdicts[index].votes).toHaveLength(5);
     }
   });
 });

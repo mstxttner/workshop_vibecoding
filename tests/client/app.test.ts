@@ -94,10 +94,11 @@ function fourPlayers(): PublicPlayer[] {
   ];
 }
 
-function lobby(code: string): LobbyView {
+function lobby(code: string, maxPlayers = 4): LobbyView {
   return {
     phase: "lobby",
     code,
+    maxPlayers,
     you: { id: "p1", role: null, alive: true, location: "well" },
     players: [
       { id: "p1", name: "Alice", seat: 1, connected: true, alive: true, isHost: true, location: "well" },
@@ -223,6 +224,7 @@ describe("app start-up and automatic re-join (review remark on lot U)", () => {
     fire("view", {
       code: "KXQR",
       phase: "lobby",
+      maxPlayers: 4,
       you: { id: "p1", role: null, alive: true, location: "well" },
       players,
       canStart: true,
@@ -349,6 +351,7 @@ describe("3D village scene integration in app", () => {
     fire("view", {
       code: "KXQR",
       phase: "lobby",
+      maxPlayers: 4,
       you: { id: "p1", role: null, alive: true, location: "well" },
       players,
       canSkip: false,
@@ -639,5 +642,28 @@ describe("3D village scene integration in app", () => {
     fire("view", { ...dayView, you: { ...dayView.you, location: "chapel" } });
     clickButton(root, "Voter contre Chloe");
     expect(emitted.splice(0)).toEqual([["day:vote", { targetId: "p3" }]]);
+  });
+
+  it("sends chosen maxPlayers when creating a room and handles custom room-full errors", () => {
+    const { socket, emitted, fire } = fakeSocket();
+    startApp(root, socket, "tok-a");
+
+    const createForm = root.querySelector<HTMLFormElement>("[data-form='create']")!;
+    const nameInput = createForm.querySelector<HTMLInputElement>("input[name='name']")!;
+    const capacityInput = createForm.querySelector<HTMLInputElement>("input[name='maxPlayers']")!;
+    nameInput.value = "Alice";
+    capacityInput.value = "10";
+    createForm.dispatchEvent(new Event("submit", { cancelable: true }));
+
+    expect(emitted).toEqual([["room:create", { name: "Alice", token: "tok-a", maxPlayers: 10 }]]);
+
+    fire("view", lobby("BIGR", 10));
+    expect(getSavedRoom()?.code).toBe("BIGR");
+
+    // If the room fills up with a capacity-specific message while reconnecting, fall back home.
+    fire("error", { message: "Salle complète (10/10)" });
+    expect(getSavedRoom()).toBeNull();
+    expect(root.querySelectorAll("form")).toHaveLength(2);
+    expect(root.querySelector("[role='alert']")?.textContent).toBe("Salle complète (10/10)");
   });
 });

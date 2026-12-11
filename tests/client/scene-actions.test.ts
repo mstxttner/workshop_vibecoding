@@ -22,6 +22,7 @@ function lobbyView(): LobbyView {
   return {
     phase: "lobby",
     code: "KXQR",
+    maxPlayers: 4,
     you: { id: "p1", role: null, alive: true, location: "well" },
     players: makePlayers(),
     canSkip: false,

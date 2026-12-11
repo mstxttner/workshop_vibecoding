@@ -459,3 +459,82 @@ describe("review of lot R (fresh review, Antigravity Claude Opus)", () => {
     expect(view.players.map((player) => player.connected)).toEqual([true, false, false, false]);
   });
 });
+
+describe("configurable capacity rounds (up to 32 players)", () => {
+  function makeManyPlayers(count: number) {
+    return Array.from({ length: count }, (_, index) => ({
+      id: `p${index + 1}`,
+      name: `Joueur ${index + 1}`,
+      seat: index + 1,
+    }));
+  }
+
+  it("plays a 32-player round with shared spawn locations, 1 werewolf, 31 voters, and no leaks", () => {
+    const many = makeManyPlayers(32);
+    const connected = Object.fromEntries(many.map(({ id }) => [id, true]));
+    const ctx32: ViewContext = { code: "BIGR", hostId: "p1", connected };
+    const round = startRound(many, () => 0);
+
+    // Exactly 1 werewolf and 31 villagers, every seat gets one of the 4 locations.
+    expect(Object.values(round.roles).filter((role) => role === "werewolf")).toHaveLength(1);
+    expect(Object.values(round.roles).filter((role) => role === "villager")).toHaveLength(31);
+    expect(round.locations.p5).toBe("well");
+    expect(round.locations.p6).toBe("forge");
+    expect(round.locations.p7).toBe("chapel");
+    expect(round.locations.p8).toBe("mill");
+    expect(round.locations.p32).toBe("mill");
+
+    // Hiding ends only after all 32 players pick.
+    for (let i = 0; i < 31; i += 1) {
+      expect(hide(round, many[i].id, i % 2 === 0 ? "well" : "forge")).toEqual(ok);
+      expect(round.phase).toBe("hiding");
+    }
+    const beforeLast = viewFor(round, "p32", ctx32);
+    expect(beforeLast.phase === "hiding" && beforeLast.hiddenCount).toBe(31);
+    expect(hide(round, "p32", "chapel")).toEqual(ok);
+    expect(round.phase).toBe("hunt");
+
+    // Villagers still never see hidingSpots or werewolf role.
+    const villagerHunt = viewFor(round, "p32", ctx32);
+    expect(villagerHunt.phase === "hunt" && villagerHunt.hidingSpots).toBeNull();
+    expect(JSON.stringify(villagerHunt)).not.toContain("werewolf");
+
+    // Werewolf kills p32 at chapel.
+    expect(hunt(round, "p1", "p32")).toEqual(ok);
+    expect(round.phase).toBe("day");
+    // Living players return to their shared seat locations; p5 returns to well, p30 returns to forge.
+    expect(round.locations.p5).toBe("well");
+    expect(round.locations.p30).toBe("forge");
+    expect(round.locations.p32).toBe("chapel");
+
+    const dayView = viewFor(round, "p5", ctx32);
+    expect(dayView).toMatchObject({
+      phase: "day",
+      victimId: "p32",
+      bodyLocation: "chapel",
+      votesCast: 0,
+      votersTotal: 31,
+    });
+    // p5 hid at well with werewolf p1 who killed at chapel -> p5 saw p1 leave.
+    expect(dayView.phase === "day" && dayView.clues?.sawLeave).toBe("p1");
+
+    // All 31 living players vote for p1 (except p1 votes for p2).
+    expect(vote(round, "p1", "p2")).toEqual(ok);
+    for (let seat = 2; seat <= 30; seat += 1) {
+      expect(vote(round, `p${seat}`, "p1")).toEqual(ok);
+      expect(round.phase).toBe("day");
+    }
+    expect(vote(round, "p31", "p1")).toEqual(ok);
+    expect(round.phase).toBe("verdict");
+
+    const verdict = viewFor(round, "p32", ctx32);
+    expect(verdict.phase).toBe("verdict");
+    if (verdict.phase === "verdict") {
+      expect(verdict.outcome).toBe("villagers");
+      expect(verdict.eliminatedId).toBe("p1");
+      expect(verdict.roles).toHaveLength(32);
+      expect(verdict.nightLocations).toHaveLength(32);
+      expect(verdict.votes).toHaveLength(31);
+    }
+  });
+});
