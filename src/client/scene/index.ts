@@ -168,7 +168,11 @@ export function createVillageScene(
   }
 
   function onPointerMove(event: PointerEvent): void {
-    if (disposed || event.pointerType === "touch") return;
+    if (disposed) return;
+    if (event.pointerType === "touch") {
+      tapTracker.onPointerMove(event.pointerType, event.pointerId, event.clientX, event.clientY);
+      return;
+    }
     const next = pickLocation(event);
     if (next !== hoveredLocation) {
       hoveredLocation = next;

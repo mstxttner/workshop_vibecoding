@@ -35,6 +35,7 @@ export interface TouchTapTracker {
     x: number,
     y: number,
   ): void;
+  onPointerMove(pointerType: string, pointerId: number, x: number, y: number): void;
   onPointerUp(
     pointerType: string,
     pointerId: number,
@@ -47,7 +48,7 @@ export interface TouchTapTracker {
 }
 
 export function createTouchTapTracker(): TouchTapTracker {
-  let activeTouch: { pointerId: number; x: number; y: number } | null = null;
+  let activeTouch: { pointerId: number; x: number; y: number; maxDistance: number } | null = null;
   let suppressClickUntil: number | null = null;
 
   return {
@@ -62,14 +63,27 @@ export function createTouchTapTracker(): TouchTapTracker {
         activeTouch = null;
         return;
       }
-      activeTouch = { pointerId, x, y };
+      activeTouch = { pointerId, x, y, maxDistance: 0 };
+    },
+
+    onPointerMove(pointerType, pointerId, x, y) {
+      if (pointerType !== "touch" || !activeTouch || activeTouch.pointerId !== pointerId) {
+        return;
+      }
+      const distance = Math.hypot(x - activeTouch.x, y - activeTouch.y);
+      if (distance > activeTouch.maxDistance) {
+        activeTouch.maxDistance = distance;
+      }
     },
 
     onPointerUp(pointerType, pointerId, x, y, nowMs) {
       if (pointerType !== "touch" || !activeTouch || activeTouch.pointerId !== pointerId) {
         return false;
       }
-      const distance = Math.hypot(x - activeTouch.x, y - activeTouch.y);
+      const distance = Math.max(
+        activeTouch.maxDistance,
+        Math.hypot(x - activeTouch.x, y - activeTouch.y),
+      );
       activeTouch = null;
       if (distance > TOUCH_TAP_MAX_MOVE_PX) {
         return false;
