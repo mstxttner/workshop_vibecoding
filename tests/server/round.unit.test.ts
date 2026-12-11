@@ -205,7 +205,7 @@ describe("host skip", () => {
       ],
     });
     expect(canSkip(round, connected)).toBe(false);
-    expect(skip(round, "p1", "p1", connected, random)).toEqual(refusal(MESSAGES.cannotSkip));
+    expect(skip(round, "p1", "p1", connected, random)).toEqual(refusal(MESSAGES.wrongPhase));
   });
 
   it("draws when every living player abstains", () => {
