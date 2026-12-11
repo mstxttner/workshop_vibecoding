@@ -18,9 +18,20 @@ self-observation grid are completed at step 4.
 | Antigravity gemini-4-neon, high | Fresh read-only review | Network contract |
 | Codex gpt-6.2-sol, high | Implementation, worktree | Step 1 lobby server |
 | Antigravity gemini-4-neon, high | Implementation, worktree | Step 1 lobby client |
+| Codex gpt-6.2-sol, high | Implementation, worktree | Step 2 round rules, then round networking |
+| Antigravity claude-opus-5-5, high | Independent acceptance tests (stopped by the 5-hour limit), fresh reviews of the lobby server and the round rules | Step 2 |
+| Antigravity claude-sonnet-5-5, high | Implementation, worktree | Step 2 round panels |
+| Antigravity gemini-4-neon, high | Implementation, worktree | Step 3 3D scene |
+| Codex gpt-6.2-sol, medium | Fresh reviews | Lobby client, round panels |
 
 Quotas checked before each wave (quota-orchestrator): at 14:42, Claude
-weekly 61 %, Codex 92 %, Antigravity 89 to 98 %. No limit reached so far.
+weekly 61 %, Codex 92 %, Antigravity 89 to 98 %; before the second wave,
+Claude session 57 %, Codex 74 %, Antigravity Claude/GPT weekly 97.6 %.
+
+Limit reached: the Antigravity Claude/GPT pool hit its 5-hour window around
+15:05 (reset announced in 4 h 54), stopping the acceptance-test lot. Its
+work was recovered from the worktree; the weekly figure had hidden the
+5-hour window.
 
 ## Deviations from the workshop rules (decided by Matheo)
 
