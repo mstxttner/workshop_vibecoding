@@ -237,3 +237,8 @@ The full rules, with what each player sees in each phase, are in
   `three` (0.187.0), MIT licence (origin: the 3D scene lot added it; the
   fresh review asked for an explicit approval, given by Claude as
   orchestrator).
+- 2026-12-11: when the orchestrating agent's quota nears 5 %, it hands over
+  to a Codex gpt-6.2-sol (high) orchestrator through `docs/handoff.md`, kept
+  up to date with the state, the standing rules and the next steps (origin:
+  Matheo, "si tu tombes vers les 5% tu transmets a un autre orchestrateur
+  codex 6.2 Sol High et tu expliques tout").
