@@ -2,7 +2,7 @@
 // The socket and scene factory are passed in, so tests can drive the app without WebGL.
 
 import type { Socket } from "socket.io-client";
-import { MESSAGES } from "../shared/messages";
+import { MESSAGES, isRoomFullMessage } from "../shared/messages";
 import { EVENTS } from "../shared/protocol";
 import type {
   ClientToServerEvents,
@@ -130,8 +130,8 @@ export function startApp(
     currentView = null;
     root.classList.remove("round-screen");
     renderHome(root, {
-      onCreate: (name) => {
-        socket.emit(EVENTS.client.createRoom, { name, token });
+      onCreate: (name, maxPlayers) => {
+        socket.emit(EVENTS.client.createRoom, { name, token, maxPlayers });
       },
       onJoin: (code, name) => {
         socket.emit(EVENTS.client.joinRoom, { code, name, token });
@@ -188,7 +188,7 @@ export function startApp(
 
   socket.on(EVENTS.server.error, ({ message }) => {
     waitingForServer = false;
-    const roomGone = message === MESSAGES.roomNotFound || message === MESSAGES.roomFull;
+    const roomGone = message === MESSAGES.roomNotFound || isRoomFullMessage(message);
     if (rejoining || message === MESSAGES.seatTaken || (inRoom && roomGone)) {
       // The saved seat is gone or taken over: forget it and let the player start again.
       rejoining = false;
