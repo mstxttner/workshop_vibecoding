@@ -1,6 +1,7 @@
 import { LOCATION_IDS } from "../shared/locations";
 import { MESSAGES } from "../shared/messages";
 import type { LobbyView, PlayerId } from "../shared/protocol";
+import type { Round } from "./round";
 
 const SEAT_NUMBERS = [1, 2, 3, 4] as const;
 type SeatNumber = (typeof SEAT_NUMBERS)[number];
@@ -16,7 +17,8 @@ interface Seat {
 export interface Room {
   code: string;
   hostId: PlayerId | null;
-  phase: "lobby";
+  readonly phase: "lobby" | Round["phase"];
+  round: Round | null;
   seats: Seat[];
 }
 
@@ -40,7 +42,15 @@ function makeSeat(seat: SeatNumber, name: string, token: string): Seat {
 
 export function createRoom(code: string, name: string, token: string): Room {
   const host = makeSeat(1, name, token);
-  return { code, hostId: host.id, phase: "lobby", seats: [host] };
+  return {
+    code,
+    hostId: host.id,
+    round: null,
+    seats: [host],
+    get phase() {
+      return this.round?.phase ?? "lobby";
+    },
+  };
 }
 
 export function joinRoom(room: Room, name: string, token: string): JoinResult {
@@ -48,6 +58,9 @@ export function joinRoom(room: Room, name: string, token: string): JoinResult {
   if (returning) {
     returning.connected = true;
     return { ok: true, playerId: returning.id };
+  }
+  if (room.round) {
+    return { ok: false, message: MESSAGES.roomFull };
   }
   if (!isValidName(name)) {
     return { ok: false, message: MESSAGES.nameRequired };
@@ -72,6 +85,17 @@ export function leaveRoom(room: Room, playerId: PlayerId): void {
   }
 }
 
+export function disconnectRoundSeat(room: Room, playerId: PlayerId): void {
+  const seat = room.seats.find(({ id }) => id === playerId);
+  if (!seat) return;
+
+  seat.connected = false;
+  if (playerId === room.hostId) {
+    const next = room.seats.find((other) => other.connected && other.seat > seat.seat);
+    room.hostId = (next ?? room.seats.find((other) => other.connected))?.id ?? null;
+  }
+}
+
 export function lobbyView(room: Room, playerId: PlayerId): LobbyView {
   const you = room.seats.find((seat) => seat.id === playerId);
   if (!you) {
@@ -80,7 +104,7 @@ export function lobbyView(room: Room, playerId: PlayerId): LobbyView {
 
   return {
     code: room.code,
-    phase: room.phase,
+    phase: "lobby",
     you: { id: you.id, role: null, alive: true, location: LOCATION_IDS[you.seat - 1] },
     players: room.seats.map((seat) => ({
       id: seat.id,

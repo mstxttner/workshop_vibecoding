@@ -5,28 +5,47 @@ import type { Socket } from "socket.io";
 import { MESSAGES } from "../shared/messages";
 import { EVENTS } from "../shared/protocol";
 import type { ClientToServerEvents, PlayerId, ServerToClientEvents } from "../shared/protocol";
-import { createRoom, isValidName, joinRoom, leaveRoom, lobbyView, makeRoomCode, ROOM_CODE_LIMIT } from "./rooms";
+import {
+  createRoom, disconnectRoundSeat, isValidName, joinRoom, leaveRoom, lobbyView, makeRoomCode, ROOM_CODE_LIMIT,
+} from "./rooms";
 import type { Room } from "./rooms";
+import { hide, hunt, move, skip, startRound, viewFor, vote } from "./round";
+import type { Result, Round, ViewContext } from "./round";
 
 type GameSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
 
-interface Lobby {
+interface GameRoom {
   room: Room;
   sockets: Map<PlayerId, GameSocket>;
 }
 
 interface Membership {
-  lobby: Lobby;
+  gameRoom: GameRoom;
   playerId: PlayerId;
 }
 
-function sendViews(lobby: Lobby): void {
-  for (const [playerId, socket] of lobby.sockets) {
-    socket.emit(EVENTS.server.view, lobbyView(lobby.room, playerId));
+function roundContext({ room, sockets }: GameRoom, hostId: PlayerId): ViewContext {
+  const connected: ViewContext["connected"] = {};
+  for (const { id } of room.seats) {
+    connected[id] = sockets.has(id);
+  }
+  return { code: room.code, hostId, connected };
+}
+
+function sendViews(gameRoom: GameRoom): void {
+  const { room, sockets } = gameRoom;
+  if (room.hostId === null) return;
+
+  const round = room.round;
+  const context = roundContext(gameRoom, room.hostId);
+  for (const [playerId, socket] of sockets) {
+    const view = round ? viewFor(round, playerId, context) : lobbyView(room, playerId);
+    socket.emit(EVENTS.server.view, view);
   }
 }
 
 const MAX_TOKEN_LENGTH = 128;
+const INVALID_REQUEST = { ok: false, message: MESSAGES.invalidRequest } as const;
 
 function isValidToken(token: unknown): token is string {
   return typeof token === "string" && token.trim().length > 0 && token.length <= MAX_TOKEN_LENGTH;
@@ -39,34 +58,39 @@ function normalizeCode(code: unknown): string {
 
 export function attachGame(httpServer: HttpServer | Http2SecureServer) {
   const io = new Server<ClientToServerEvents, ServerToClientEvents>(httpServer);
-  const lobbies = new Map<string, Lobby>();
+  const rooms = new Map<string, GameRoom>();
   const memberships = new Map<GameSocket, Membership>();
 
-  function releaseSeat(socket: GameSocket): Lobby | undefined {
+  function releaseSeat(socket: GameSocket): GameRoom | undefined {
     const membership = memberships.get(socket);
     if (!membership) {
       return;
     }
 
-    const { lobby, playerId } = membership;
+    const { gameRoom, playerId } = membership;
+    const { room, sockets } = gameRoom;
     memberships.delete(socket);
-    lobby.sockets.delete(playerId);
-    leaveRoom(lobby.room, playerId);
-    if (lobby.room.seats.length === 0) {
-      lobbies.delete(lobby.room.code);
+    sockets.delete(playerId);
+    if (room.round) {
+      disconnectRoundSeat(room, playerId);
+    } else {
+      leaveRoom(room, playerId);
     }
-    return lobby;
+    if (room.hostId === null) {
+      rooms.delete(room.code);
+    }
+    return gameRoom;
   }
 
-  function occupySeat(socket: GameSocket, lobby: Lobby, playerId: PlayerId): void {
+  function occupySeat(socket: GameSocket, gameRoom: GameRoom, playerId: PlayerId): void {
     const current = memberships.get(socket);
-    if (current?.lobby === lobby && current.playerId === playerId) {
-      sendViews(lobby);
+    if (current?.gameRoom === gameRoom && current.playerId === playerId) {
+      sendViews(gameRoom);
       return;
     }
 
-    const previousLobby = releaseSeat(socket);
-    const replacedSocket = lobby.sockets.get(playerId);
+    const previousRoom = releaseSeat(socket);
+    const replacedSocket = gameRoom.sockets.get(playerId);
     if (replacedSocket) {
       // Releasing the old connection must not free the returning player's seat.
       memberships.delete(replacedSocket);
@@ -74,12 +98,32 @@ export function attachGame(httpServer: HttpServer | Http2SecureServer) {
       replacedSocket.disconnect();
     }
 
-    lobby.sockets.set(playerId, socket);
-    memberships.set(socket, { lobby, playerId });
-    if (previousLobby && previousLobby !== lobby) {
-      sendViews(previousLobby);
+    gameRoom.sockets.set(playerId, socket);
+    memberships.set(socket, { gameRoom, playerId });
+    if (previousRoom && previousRoom !== gameRoom) {
+      sendViews(previousRoom);
     }
-    sendViews(lobby);
+    sendViews(gameRoom);
+  }
+
+  function runRoundAction(
+    socket: GameSocket,
+    action: (round: Round, playerId: PlayerId, context: ViewContext) => Result,
+  ): void {
+    const membership = memberships.get(socket);
+    const room = membership?.gameRoom.room;
+    if (!membership || !room?.round || room.hostId === null) {
+      socket.emit(EVENTS.server.error, { message: MESSAGES.wrongPhase });
+      return;
+    }
+
+    const { gameRoom, playerId } = membership;
+    const result = action(room.round, playerId, roundContext(gameRoom, room.hostId));
+    if (!result.ok) {
+      socket.emit(EVENTS.server.error, { message: result.message });
+      return;
+    }
+    sendViews(gameRoom);
   }
 
   io.on("connection", (socket) => {
@@ -89,22 +133,22 @@ export function attachGame(httpServer: HttpServer | Http2SecureServer) {
         socket.emit(EVENTS.server.error, { message: MESSAGES.nameRequired });
         return;
       }
-      if (!isValidToken(token) || lobbies.size === ROOM_CODE_LIMIT) {
+      if (!isValidToken(token) || rooms.size === ROOM_CODE_LIMIT) {
         socket.emit(EVENTS.server.error, { message: MESSAGES.invalidRequest });
         return;
       }
 
-      const code = makeRoomCode(Math.random, new Set(lobbies.keys()));
+      const code = makeRoomCode(Math.random, new Set(rooms.keys()));
       const room = createRoom(code, name, token);
-      const lobby: Lobby = { room, sockets: new Map() };
-      lobbies.set(code, lobby);
-      occupySeat(socket, lobby, room.seats[0].id);
+      const gameRoom: GameRoom = { room, sockets: new Map() };
+      rooms.set(code, gameRoom);
+      occupySeat(socket, gameRoom, room.seats[0].id);
     });
 
     socket.on(EVENTS.client.joinRoom, (payload) => {
       const { code, name, token } = payload ?? {};
-      const lobby = lobbies.get(normalizeCode(code));
-      if (!lobby) {
+      const gameRoom = rooms.get(normalizeCode(code));
+      if (!gameRoom) {
         socket.emit(EVENTS.server.error, { message: MESSAGES.roomNotFound });
         return;
       }
@@ -113,18 +157,74 @@ export function attachGame(httpServer: HttpServer | Http2SecureServer) {
         return;
       }
 
-      const result = joinRoom(lobby.room, name, token);
+      const result = joinRoom(gameRoom.room, name, token);
       if (!result.ok) {
         socket.emit(EVENTS.server.error, { message: result.message });
         return;
       }
-      occupySeat(socket, lobby, result.playerId);
+      occupySeat(socket, gameRoom, result.playerId);
+    });
+
+    socket.on(EVENTS.client.startRound, (...args: unknown[]) => {
+      const membership = memberships.get(socket);
+      const room = membership?.gameRoom.room;
+      if (!membership || !room || room.phase !== "lobby") {
+        socket.emit(EVENTS.server.error, { message: MESSAGES.wrongPhase });
+        return;
+      }
+      if (args.length !== 0) {
+        socket.emit(EVENTS.server.error, { message: MESSAGES.invalidRequest });
+        return;
+      }
+      if (membership.playerId !== room.hostId) {
+        socket.emit(EVENTS.server.error, { message: MESSAGES.notHost });
+        return;
+      }
+      if (room.seats.length !== 4) {
+        socket.emit(EVENTS.server.error, { message: MESSAGES.needFourPlayers });
+        return;
+      }
+
+      const players = room.seats.map(({ id, name, seat }) => ({ id, name, seat }));
+      room.round = startRound(players, Math.random);
+      sendViews(membership.gameRoom);
+    });
+
+    socket.on(EVENTS.client.hide, (payload) => {
+      runRoundAction(socket, (round, playerId) =>
+        typeof payload?.location === "string" ? hide(round, playerId, payload.location) : INVALID_REQUEST,
+      );
+    });
+
+    socket.on(EVENTS.client.hunt, (payload) => {
+      runRoundAction(socket, (round, playerId) =>
+        typeof payload?.victimId === "string" ? hunt(round, playerId, payload.victimId) : INVALID_REQUEST,
+      );
+    });
+
+    socket.on(EVENTS.client.move, (payload) => {
+      runRoundAction(socket, (round, playerId) =>
+        typeof payload?.location === "string" ? move(round, playerId, payload.location) : INVALID_REQUEST,
+      );
+    });
+
+    socket.on(EVENTS.client.vote, (payload) => {
+      runRoundAction(socket, (round, playerId) =>
+        typeof payload?.targetId === "string" ? vote(round, playerId, payload.targetId) : INVALID_REQUEST,
+      );
+    });
+
+    socket.on(EVENTS.client.skip, (...args: unknown[]) => {
+      runRoundAction(socket, (round, playerId, context) => args.length === 0
+        ? skip(round, playerId, context.hostId, context.connected, Math.random)
+        : INVALID_REQUEST,
+      );
     });
 
     socket.on("disconnect", () => {
-      const lobby = releaseSeat(socket);
-      if (lobby) {
-        sendViews(lobby);
+      const gameRoom = releaseSeat(socket);
+      if (gameRoom) {
+        sendViews(gameRoom);
       }
     });
   });
