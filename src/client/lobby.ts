@@ -287,19 +287,3 @@ export function renderLobby(
   screen.append(header, codeCard, errorBanner, seatsCard, actions);
   container.replaceChildren(screen);
 }
-
-export function renderInProgress(container: HTMLElement, code: string): void {
-  const screen = document.createElement("main");
-  screen.className = "screen";
-
-  const card = document.createElement("section");
-  card.className = "card";
-  card.append(
-    createTextElement("h1", "Loup Garou"),
-    createTextElement("p", "Partie en cours...", "subtitle"),
-    createTextElement("p", `Salle ${code}`, "hint"),
-  );
-
-  screen.append(createErrorBanner(), card);
-  container.replaceChildren(screen);
-}

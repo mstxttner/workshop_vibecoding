@@ -31,7 +31,8 @@ body {
   line-height: 1.45;
 }
 
-.screen {
+.screen,
+.round-screen {
   width: 100%;
   max-width: 520px;
   margin: 0 auto;
@@ -132,7 +133,8 @@ input:focus {
   font-weight: 700;
 }
 
-.btn {
+.btn,
+.round-screen .action {
   width: 100%;
   padding: 0.8rem 1rem;
   border: 1px solid transparent;
@@ -142,12 +144,14 @@ input:focus {
   cursor: pointer;
 }
 
-.btn-primary {
+.btn-primary,
+.round-screen .action {
   background: var(--accent);
   color: var(--accent-text);
 }
 
-.btn-primary:hover:not(:disabled) {
+.btn-primary:hover:not(:disabled),
+.round-screen .action:hover:not(:disabled) {
   background: var(--accent-hover);
 }
 
@@ -161,7 +165,8 @@ input:focus {
   border-color: var(--accent);
 }
 
-.btn:disabled {
+.btn:disabled,
+.round-screen .action:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
@@ -287,4 +292,30 @@ input:focus {
   flex-direction: column;
   align-items: center;
   gap: 0.45rem;
+}
+
+.round-screen :is(.locations, .targets, .votes) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.5rem;
+}
+
+.round-screen :is(p, ul) {
+  margin: 0;
+}
+
+.round-screen :is(.role-banner, .body, .outcome) {
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.round-screen :is(.role-banner, .outcome) {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.round-screen .progress {
+  color: var(--text-muted);
 }
