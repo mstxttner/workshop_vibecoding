@@ -15,8 +15,8 @@ export interface NdcPoint {
 // Maximum finger movement (in CSS pixels) that still counts as a tap.
 export const TOUCH_TAP_MAX_MOVE_PX = 18;
 
-// Window (in ms) during which the browser's follow-up click after a handled
-// touch tap is ignored so a single finger tap never fires twice.
+// Window (in ms) during which the browser's follow-up synthetic click after a
+// touch gesture (tap, drag, multi-touch or cancel) is ignored.
 export const TOUCH_CLICK_SUPPRESS_MS = 500;
 
 export function pointerToNdc(clientX: number, clientY: number, rect: PointerRect): NdcPoint | null {
@@ -43,12 +43,18 @@ export interface TouchTapTracker {
     y: number,
     nowMs: number,
   ): boolean;
-  onPointerCancel(pointerId: number): void;
+  onPointerCancel(pointerId: number, nowMs: number): void;
   shouldIgnoreClick(nowMs: number): boolean;
 }
 
 export function createTouchTapTracker(): TouchTapTracker {
-  let activeTouch: { pointerId: number; x: number; y: number; maxDistance: number } | null = null;
+  let activeTouch: {
+    pointerId: number;
+    x: number;
+    y: number;
+    maxDistance: number;
+    rejected: boolean;
+  } | null = null;
   let suppressClickUntil: number | null = null;
 
   return {
@@ -60,10 +66,12 @@ export function createTouchTapTracker(): TouchTapTracker {
       }
       if (!isPrimary) {
         // A second finger turns the gesture into multi-touch, not a single tap.
-        activeTouch = null;
+        if (activeTouch) {
+          activeTouch.rejected = true;
+        }
         return;
       }
-      activeTouch = { pointerId, x, y, maxDistance: 0 };
+      activeTouch = { pointerId, x, y, maxDistance: 0, rejected: false };
     },
 
     onPointerMove(pointerType, pointerId, x, y) {
@@ -80,21 +88,25 @@ export function createTouchTapTracker(): TouchTapTracker {
       if (pointerType !== "touch" || !activeTouch || activeTouch.pointerId !== pointerId) {
         return false;
       }
+      const wasRejected = activeTouch.rejected;
       const distance = Math.max(
         activeTouch.maxDistance,
         Math.hypot(x - activeTouch.x, y - activeTouch.y),
       );
       activeTouch = null;
-      if (distance > TOUCH_TAP_MAX_MOVE_PX) {
+      // Suppress the browser's synthetic follow-up click whether the touch was
+      // accepted as a tap or rejected (drag or multi-touch).
+      suppressClickUntil = nowMs + TOUCH_CLICK_SUPPRESS_MS;
+      if (wasRejected || distance > TOUCH_TAP_MAX_MOVE_PX) {
         return false;
       }
-      suppressClickUntil = nowMs + TOUCH_CLICK_SUPPRESS_MS;
       return true;
     },
 
-    onPointerCancel(pointerId) {
+    onPointerCancel(pointerId, nowMs) {
       if (activeTouch && activeTouch.pointerId === pointerId) {
         activeTouch = null;
+        suppressClickUntil = nowMs + TOUCH_CLICK_SUPPRESS_MS;
       }
     },
 

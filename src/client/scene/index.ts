@@ -217,7 +217,7 @@ export function createVillageScene(
 
   function onPointerCancel(event: PointerEvent): void {
     if (disposed) return;
-    tapTracker.onPointerCancel(event.pointerId);
+    tapTracker.onPointerCancel(event.pointerId, performance.now());
   }
 
   function onClick(event: MouseEvent): void {
