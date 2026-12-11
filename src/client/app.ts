@@ -42,15 +42,16 @@ export function startApp(
   let inRoom = false;
   let rejoining = getSavedRoom() !== null;
   let waitingForServer = false;
+  let disconnected = false;
   let currentView: PlayerView | null = null;
   let scene: VillageScene | null = null;
   let roundPanel: HTMLElement | null = null;
   let roundError: HTMLParagraphElement | null = null;
   let sceneFailed = false;
 
-  // Only one room action is sent at a time; further clicks wait for the server's reply.
+  // Only one room action is sent at a time, and none while disconnected.
   function sendAction(send: () => void): void {
-    if (waitingForServer) return;
+    if (waitingForServer || disconnected) return;
     waitingForServer = true;
     send();
   }
@@ -122,6 +123,7 @@ export function startApp(
     disposeScene();
     inRoom = false;
     waitingForServer = false;
+    disconnected = false;
     currentView = null;
     root.classList.remove("round-screen");
     renderHome(root, {
@@ -153,6 +155,7 @@ export function startApp(
     inRoom = true;
     rejoining = false;
     waitingForServer = false;
+    disconnected = false;
     const me = view.players.find((player) => player.id === view.you.id);
     if (me) {
       saveRoom(view.code, me.name);
@@ -196,6 +199,7 @@ export function startApp(
   });
 
   socket.on("disconnect", (reason) => {
+    disconnected = true;
     // The server already explained why it replaced this tab's connection.
     if (inRoom && reason !== "io server disconnect") {
       showError(root, "Connexion perdue, reconnexion en cours...");
