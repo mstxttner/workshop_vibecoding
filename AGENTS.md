@@ -101,7 +101,10 @@ The full rules, with what each player sees in each phase, are in
   the PR), then the code, then the full suite.
 - Draft PR to `dev` after the suite passes and the review ran. A PR must be
   readable in five minutes. Delivery is a PR from `dev` to `main`.
-- Only Matheo merges. Agents never merge and never force push.
+- Merging (since 2026-12-11, see decisions): the orchestrating agent merges a
+  PR into `dev`, and `dev` into `main`, only when `npm test` and the CI are
+  green and the fresh-session review has been handled. Otherwise Matheo
+  merges. No agent ever force pushes, and lot agents never merge.
 - Priorities: 1. a red suite on `dev` is fixed first; 2. the current roadmap
   step; 3. the rest.
 
@@ -127,7 +130,8 @@ The full rules, with what each player sees in each phase, are in
 ## Guardrails
 
 - Never read, print or commit a `.env` file or any secret; `.env` is ignored.
-- Never `git push --force`, never merge into `main` or `dev`.
+- Never `git push --force`. Merges into `main` or `dev` only through a PR,
+  under the conditions of the Git workflow section.
 - Ask before installing a dependency.
 - No real personal data in code, tests, examples or pasted logs: fictional
   names and identifiers only.
@@ -198,3 +202,8 @@ The full rules, with what each player sees in each phase, are in
 - 2026-12-11: Matheo keeps this agent session in "bypass permissions" mode,
   against the workshop rule; deviation accepted and logged for RETRO.md
   (origin: Matheo, "le bypass on s'en tape").
+- 2026-12-11: the orchestrating agent may merge PRs itself (into `dev`, and
+  `dev` into `main`) once tests, CI and the fresh review are green; this
+  departs from the workshop rule that the human keeps the keys of `main`
+  and is logged for RETRO.md (origin: Matheo during step 0: "fait auto le
+  merge sur main quand t'es bien sur").
