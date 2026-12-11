@@ -57,7 +57,8 @@ The full rules, with what each player sees in each phase, are in
 - Language: TypeScript everywhere, Node.js 22 or newer (developed on 26).
 - Allowed libraries: `socket.io` and `socket.io-client` (rooms, reconnection),
   `three` (3D), `vite` (client dev server and build), `vitest` (tests),
-  `typescript`, `tsx` (run the server in dev). Ask before adding any other
+  `typescript`, `@types/node` (Node types for the compiler), `tsx` (run the
+  server in dev). Ask before adding any other
   dependency and check its licence.
 - Layout: `src/shared/` (network contract and types, imported by both sides),
   `src/server/` (rules and sockets), `src/client/` (UI and 3D scene),

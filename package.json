@@ -4,10 +4,13 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "test": "vitest run",
-    "prepare": "git config core.hooksPath .githooks"
+    "test": "tsc -p . && vitest run",
+    "prepare": "git config core.hooksPath .githooks",
+    "typecheck": "tsc -p ."
   },
   "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   },
   "engines": {
