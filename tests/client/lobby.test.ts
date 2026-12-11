@@ -142,8 +142,9 @@ describe("lobby UI", () => {
 
     showError(container, MESSAGES.roomFull);
 
-    const alert = container.querySelector("[role='alert']");
+    const alert = container.querySelector<HTMLElement>("[role='alert']");
     expect(alert).not.toBeNull();
+    expect(alert?.hidden).toBe(false);
     expect(alert?.textContent).toBe("Salle complète (4/4)");
   });
 
