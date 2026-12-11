@@ -530,4 +530,57 @@ describe("3D village scene integration in app", () => {
     } satisfies HidingView);
     expect(calls).toBe(1);
   });
+
+  it("ignores a second click from 3D or panel until the next view or error arrives", () => {
+    const { socket, emitted, fire } = fakeSocket();
+    const { createScene, created } = fakeSceneFactory();
+    startApp(root, socket, "tok-a", createScene);
+
+    const players = fourPlayers();
+    fire("view", {
+      code: "KXQR",
+      phase: "hiding",
+      you: { id: "p1", role: "villager", alive: true, location: "well" },
+      players,
+      canSkip: false,
+      yourHidingSpot: null,
+      hiddenCount: 0,
+    } satisfies HidingView);
+
+    // Two quick clicks before the next view: only the first emits.
+    created[0]!.clickLocation("forge");
+    created[0]!.clickLocation("chapel");
+    clickButton(root, "Puits");
+    expect(emitted.splice(0)).toEqual([["night:hide", { location: "forge" }]]);
+
+    // An error unlocks actions again.
+    fire("error", { message: MESSAGES.wrongPhase });
+    clickButton(root, "Puits");
+    expect(emitted.splice(0)).toEqual([["night:hide", { location: "well" }]]);
+
+    // A new view unlocks actions again (and locks between two day actions).
+    const dayView: DayView = {
+      code: "KXQR",
+      phase: "day",
+      you: { id: "p1", role: "villager", alive: true, location: "well" },
+      players: players.map((p) => (p.id === "p2" ? { ...p, alive: false, location: "forge" as const } : p)),
+      canSkip: false,
+      victimId: "p2",
+      bodyLocation: "forge",
+      clues: { yourHidingSpot: "well", sharedWith: [], sawLeave: null, witnessed: null },
+      votesCast: 0,
+      votersTotal: 3,
+      yourVote: null,
+    };
+    fire("view", dayView);
+
+    clickButton(root, "Voter contre Chloe");
+    created[0]!.clickLocation("mill");
+    clickButton(root, "Voter contre Dario");
+    expect(emitted.splice(0)).toEqual([["day:vote", { targetId: "p3" }]]);
+
+    fire("view", { ...dayView, yourVote: "p3", votesCast: 1 });
+    created[0]!.clickLocation("mill");
+    expect(emitted.splice(0)).toEqual([["day:move", { location: "mill" }]]);
+  });
 });
