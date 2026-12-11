@@ -109,12 +109,37 @@ describe("app start-up and automatic re-join (review remark on lot U)", () => {
     expect(emitted).toEqual([["night:hide", { location: "well" }]]);
   });
 
-  it("keeps the seat takeover message when the server closes the connection", () => {
+  it("returns to the home screen and clears the saved room when the seat is taken over", () => {
     const { socket, fire } = fakeSocket();
     startApp(root, socket, "tok-a");
-    fire("view", lobby("NEWR"));
+    const room = lobby("NEWR");
+    fire("view", room);
+    expect(root.querySelector("[data-action='start']")).not.toBeNull();
+    fire("view", {
+      code: room.code,
+      phase: "hiding",
+      you: { ...room.you, role: "villager" },
+      players: room.players,
+      canSkip: false,
+      yourHidingSpot: null,
+      hiddenCount: 0,
+    } satisfies HidingView);
+    expect(getSavedRoom()?.code).toBe("NEWR");
+    expect(root.classList.contains("round-screen")).toBe(true);
+    expect(root.querySelector("button.action")).not.toBeNull();
+
     fire("error", { message: MESSAGES.seatTaken });
     fire("disconnect", "io server disconnect");
+
+    expect(getSavedRoom()).toBeNull();
+    expect(root.classList.contains("round-screen")).toBe(false);
+    expect(root.querySelectorAll("form")).toHaveLength(2);
+    expect(root.querySelector("[data-action='start']")).toBeNull();
+    expect(root.querySelector("button.action")).toBeNull();
+    expect(root.querySelector("[role='alert']")?.textContent).toBe(MESSAGES.seatTaken);
+
+    // Leaving the room state also prevents a later disconnect from replacing the message.
+    fire("disconnect", "transport close");
     expect(root.querySelector("[role='alert']")?.textContent).toBe(MESSAGES.seatTaken);
   });
 });
