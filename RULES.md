@@ -61,7 +61,8 @@ during the night; Dario learns he was alone.
 
 ## Day: discussion and vote
 
-- Discussion happens on Discord, outside the game.
+- Discussion happens on Discord, outside the game. The vote opens 60 seconds
+  after dawn. Survivors can read their clues and move during that minute.
 - The day starts with every living player back at their seat location, so
   the hiding spots stay secret; the body lies where the victim was killed.
   Living players may then move between locations; during the day everyone

@@ -2,7 +2,7 @@
 // AGENTS.md, RULES.md and src/shared/ only, against the fixed API of
 // src/server/round.ts. Each describe block is one "Done when" clause.
 
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LOCATION_IDS, type LocationId } from "../../src/shared/locations";
 import { MESSAGES } from "../../src/shared/messages";
 import type {
@@ -61,6 +61,9 @@ const WITNESS_CASE: Record<PlayerId, LocationId> = {
   p4: "well",
 };
 
+beforeEach(() => vi.useFakeTimers({ toFake: ["Date"] }));
+afterEach(() => vi.useRealTimers());
+
 const sorted = (ids: PlayerId[]) => [...ids].sort();
 
 function expectClues(actual: Clues | null, expected: Clues) {
@@ -112,6 +115,7 @@ const PHASE_KEYS: Record<string, string[]> = {
     "clues.sharedWith",
     "clues.sawLeave",
     "clues.witnessed",
+    "voteDelayMs",
     "votesCast",
     "votersTotal",
     "yourVote",
@@ -173,6 +177,7 @@ describe("Done when: a full round can be played to the verdict", () => {
     expect(move(round, DARIO, "chapel")).toEqual({ ok: true });
     expect(round.locations[DARIO]).toBe("chapel");
 
+    vi.setSystemTime(Date.now() + 60_000);
     expect(vote(round, BRUNO, ALICE)).toEqual({ ok: true });
     expect(vote(round, DARIO, ALICE)).toEqual({ ok: true });
     expect(round.phase).toBe("day");
@@ -252,6 +257,7 @@ describe("Done when: no player receives another player's role or clues before th
     expect(round.phase).toBe("day");
     expectNoHiddenInformation(round); // dawn
     move(round, BRUNO, "mill");
+    vi.setSystemTime(Date.now() + 60_000);
     vote(round, BRUNO, ALICE);
     vote(round, ALICE, DARIO);
     expect(round.phase).toBe("day");

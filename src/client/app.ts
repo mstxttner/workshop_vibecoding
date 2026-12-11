@@ -48,6 +48,7 @@ export function startApp(
   let roundPanel: HTMLElement | null = null;
   let roundError: HTMLParagraphElement | null = null;
   let sceneFailed = false;
+  let stopVoteCountdown: (() => void) | undefined;
 
   // Only one room action is sent at a time, and none while disconnected.
   function sendAction(send: () => void): void {
@@ -57,6 +58,8 @@ export function startApp(
   }
 
   function disposeScene(): void {
+    stopVoteCountdown?.();
+    stopVoteCountdown = undefined;
     if (scene) {
       scene.dispose();
       scene = null;
@@ -173,7 +176,8 @@ export function startApp(
         roundError.hidden = true;
       }
       scene?.update(view);
-      renderRound(panel, view, {
+      stopVoteCountdown?.();
+      stopVoteCountdown = renderRound(panel, view, {
         onHide: (location) => sendAction(() => socket.emit(EVENTS.client.hide, { location })),
         onHunt: (victimId) => sendAction(() => socket.emit(EVENTS.client.hunt, { victimId })),
         onVote: (targetId) => sendAction(() => socket.emit(EVENTS.client.vote, { targetId })),

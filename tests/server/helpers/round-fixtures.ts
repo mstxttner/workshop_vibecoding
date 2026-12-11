@@ -1,7 +1,7 @@
 // Shared fixtures for the round acceptance tests.
 // Fictional players only: Alice, Bruno, Chloe, Dario (ids p1..p4, seats 1..4).
 
-import { expect } from "vitest";
+import { expect, vi } from "vitest";
 import type { LocationId } from "../../../src/shared/locations";
 import type { PlayerId, PlayerView } from "../../../src/shared/protocol";
 import {
@@ -79,6 +79,7 @@ export function playToDay(
   const round = playToHunt(werewolfIndex, spots);
   expect(hunt(round, IDS[werewolfIndex], victimId)).toEqual({ ok: true });
   expect(round.phase).toBe("day");
+  vi.setSystemTime(Date.now() + 60_000);
   return round;
 }
 

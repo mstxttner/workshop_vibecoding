@@ -3,6 +3,8 @@ import type { LocationId } from "../shared/locations";
 import { MESSAGES } from "../shared/messages";
 import type { Clues, Outcome, PlayerId, PlayerView, Role } from "../shared/protocol";
 
+const DISCUSSION_MS = 60_000;
+
 export interface RoundPlayer {
   id: PlayerId;
   name: string;
@@ -17,6 +19,7 @@ export interface Round {
   hidingSpots: Record<PlayerId, LocationId>;
   victimId: PlayerId | null;
   votes: Record<PlayerId, PlayerId | null>;
+  voteOpensAt: number;
 }
 
 export type Result = { ok: true } | { ok: false; message: string };
@@ -47,6 +50,7 @@ export function startRound(players: RoundPlayer[], random: () => number): Round 
     hidingSpots: {},
     victimId: null,
     votes: {},
+    voteOpensAt: 0,
   };
 }
 
@@ -80,16 +84,23 @@ export function hide(round: Round, playerId: PlayerId, location: unknown): Resul
   return { ok: true };
 }
 
-function startDay(round: Round, victimId: PlayerId): void {
+function startDay(round: Round, victimId: PlayerId, now: number): void {
   round.victimId = victimId;
   for (const player of livingPlayers(round)) {
     round.locations[player.id] = seatLocation(player);
   }
   round.locations[victimId] = round.hidingSpots[victimId];
+  round.voteOpensAt = now + DISCUSSION_MS;
   round.phase = "day";
 }
 
-export function hunt(round: Round, playerId: PlayerId, victimId: unknown): Result {
+function remainingDiscussionMs(round: Round, now: number): number {
+  return Math.max(0, round.voteOpensAt - now);
+}
+
+export function hunt(
+  round: Round, playerId: PlayerId, victimId: unknown, now = Date.now(),
+): Result {
   if (round.phase !== "hunt") return { ok: false, message: MESSAGES.wrongPhase };
   if (!Object.hasOwn(round.roles, playerId)) return { ok: false, message: MESSAGES.notInRoom };
   if (round.roles[playerId] !== "werewolf") {
@@ -98,7 +109,7 @@ export function hunt(round: Round, playerId: PlayerId, victimId: unknown): Resul
   if (typeof victimId !== "string" || round.roles[victimId] !== "villager") {
     return { ok: false, message: MESSAGES.invalidVictim };
   }
-  startDay(round, victimId);
+  startDay(round, victimId, now);
   return { ok: true };
 }
 
@@ -111,7 +122,9 @@ export function move(round: Round, playerId: PlayerId, location: unknown): Resul
   return { ok: true };
 }
 
-export function vote(round: Round, playerId: PlayerId, targetId: unknown): Result {
+export function vote(
+  round: Round, playerId: PlayerId, targetId: unknown, now = Date.now(),
+): Result {
   if (round.phase !== "day") return { ok: false, message: MESSAGES.wrongPhase };
   if (!Object.hasOwn(round.roles, playerId)) return { ok: false, message: MESSAGES.notInRoom };
   if (playerId === round.victimId) return { ok: false, message: MESSAGES.deadCannotAct };
@@ -121,6 +134,9 @@ export function vote(round: Round, playerId: PlayerId, targetId: unknown): Resul
     targetId === playerId || targetId === round.victimId
   ) {
     return { ok: false, message: MESSAGES.invalidVote };
+  }
+  if (remainingDiscussionMs(round, now) > 0) {
+    return { ok: false, message: MESSAGES.discussionInProgress };
   }
   round.votes[playerId] = targetId;
   if (pendingPlayers(round).length === 0) round.phase = "verdict";
@@ -138,6 +154,7 @@ export function skip(
   hostId: PlayerId,
   connected: Record<PlayerId, boolean>,
   random: () => number,
+  now = Date.now(),
 ): Result {
   if (requesterId !== hostId) return { ok: false, message: MESSAGES.notHost };
   if (round.phase === "verdict") return { ok: false, message: MESSAGES.wrongPhase };
@@ -151,7 +168,7 @@ export function skip(
   } else if (round.phase === "hunt") {
     const villagers = round.players.filter(({ id }) => round.roles[id] === "villager");
     const victim = villagers[Math.floor(random() * villagers.length)];
-    startDay(round, victim.id);
+    startDay(round, victim.id, now);
   } else {
     for (const { id } of pendingPlayers(round)) {
       round.votes[id] = null;
@@ -198,7 +215,7 @@ function nightLocations(round: Round): { playerId: PlayerId; location: LocationI
   return round.players.map(({ id }) => ({ playerId: id, location: round.hidingSpots[id] }));
 }
 
-export function viewFor(round: Round, playerId: PlayerId, ctx: ViewContext): PlayerView {
+export function viewFor(round: Round, playerId: PlayerId, ctx: ViewContext, now = Date.now()): PlayerView {
   const night = round.phase === "hiding" || round.phase === "hunt";
   const base = {
     code: ctx.code,
@@ -246,6 +263,7 @@ export function viewFor(round: Round, playerId: PlayerId, ctx: ViewContext): Pla
       victimId,
       bodyLocation,
       clues: cluesFor(round, playerId),
+      voteDelayMs: remainingDiscussionMs(round, now),
       votesCast: Object.values(round.votes).filter((targetId) => targetId !== null).length,
       votersTotal: livingPlayers(round).length,
       yourVote: round.votes[playerId] ?? null,

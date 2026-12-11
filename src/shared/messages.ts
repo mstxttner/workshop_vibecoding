@@ -14,6 +14,7 @@ export const MESSAGES = {
   deadCannotAct: "Les morts ne peuvent plus agir.",
   invalidVictim: "Cette victime n'est pas possible.",
   invalidVote: "Ce vote n'est pas possible.",
+  discussionInProgress: "Le vote s’ouvre après la discussion.",
   cannotSkip: "Impossible de passer : un joueur connecté doit encore agir.",
   notWerewolf: "Seul le loup-garou peut chasser.",
   alreadyInRoom: "Tu es déjà dans une salle.",

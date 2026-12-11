@@ -32,14 +32,14 @@ function roundContext({ room, sockets }: GameRoom, hostId: PlayerId): ViewContex
   return { code: room.code, hostId, connected };
 }
 
-function sendViews(gameRoom: GameRoom): void {
+function sendViews(gameRoom: GameRoom, now: number): void {
   const { room, sockets } = gameRoom;
   if (room.hostId === null) return;
 
   const round = room.round;
   const context = roundContext(gameRoom, room.hostId);
   for (const [playerId, socket] of sockets) {
-    const view = round ? viewFor(round, playerId, context) : lobbyView(room, playerId);
+    const view = round ? viewFor(round, playerId, context, now) : lobbyView(room, playerId);
     socket.emit(EVENTS.server.view, view);
   }
 }
@@ -56,7 +56,7 @@ function normalizeCode(code: unknown): string {
   return typeof code === "string" ? code.trim().toUpperCase() : "";
 }
 
-export function attachGame(httpServer: HttpServer | Http2SecureServer) {
+export function attachGame(httpServer: HttpServer | Http2SecureServer, now = Date.now) {
   const io = new Server<ClientToServerEvents, ServerToClientEvents>(httpServer);
   const rooms = new Map<string, GameRoom>();
   const memberships = new Map<GameSocket, Membership>();
@@ -85,7 +85,7 @@ export function attachGame(httpServer: HttpServer | Http2SecureServer) {
   function occupySeat(socket: GameSocket, gameRoom: GameRoom, playerId: PlayerId): void {
     const current = memberships.get(socket);
     if (current?.gameRoom === gameRoom && current.playerId === playerId) {
-      sendViews(gameRoom);
+      sendViews(gameRoom, now());
       return;
     }
 
@@ -101,9 +101,9 @@ export function attachGame(httpServer: HttpServer | Http2SecureServer) {
     gameRoom.sockets.set(playerId, socket);
     memberships.set(socket, { gameRoom, playerId });
     if (previousRoom && previousRoom !== gameRoom) {
-      sendViews(previousRoom);
+      sendViews(previousRoom, now());
     }
-    sendViews(gameRoom);
+    sendViews(gameRoom, now());
   }
 
   function runRoundAction(
@@ -127,7 +127,7 @@ export function attachGame(httpServer: HttpServer | Http2SecureServer) {
       socket.emit(EVENTS.server.error, { message: result.message });
       return;
     }
-    sendViews(gameRoom);
+    sendViews(gameRoom, now());
   }
 
   io.on("connection", (socket) => {
@@ -195,7 +195,7 @@ export function attachGame(httpServer: HttpServer | Http2SecureServer) {
 
       const players = room.seats.map(({ id, name, seat }) => ({ id, name, seat }));
       room.round = startRound(players, Math.random);
-      sendViews(membership.gameRoom);
+      sendViews(membership.gameRoom, now());
     });
 
     socket.on(EVENTS.client.hide, (payload) => {
@@ -206,7 +206,7 @@ export function attachGame(httpServer: HttpServer | Http2SecureServer) {
 
     socket.on(EVENTS.client.hunt, (payload) => {
       runRoundAction(socket, (round, playerId) =>
-        typeof payload?.victimId === "string" ? hunt(round, playerId, payload.victimId) : INVALID_REQUEST,
+        typeof payload?.victimId === "string" ? hunt(round, playerId, payload.victimId, now()) : INVALID_REQUEST,
       );
     });
 
@@ -218,13 +218,13 @@ export function attachGame(httpServer: HttpServer | Http2SecureServer) {
 
     socket.on(EVENTS.client.vote, (payload) => {
       runRoundAction(socket, (round, playerId) =>
-        typeof payload?.targetId === "string" ? vote(round, playerId, payload.targetId) : INVALID_REQUEST,
+        typeof payload?.targetId === "string" ? vote(round, playerId, payload.targetId, now()) : INVALID_REQUEST,
       );
     });
 
     socket.on(EVENTS.client.skip, (...args: unknown[]) => {
       runRoundAction(socket, (round, playerId, context) => args.length === 0
-        ? skip(round, playerId, context.hostId, context.connected, Math.random)
+        ? skip(round, playerId, context.hostId, context.connected, Math.random, now())
         : INVALID_REQUEST,
       );
     });
@@ -232,7 +232,7 @@ export function attachGame(httpServer: HttpServer | Http2SecureServer) {
     socket.on("disconnect", () => {
       const gameRoom = releaseSeat(socket);
       if (gameRoom) {
-        sendViews(gameRoom);
+        sendViews(gameRoom, now());
       }
     });
   });
