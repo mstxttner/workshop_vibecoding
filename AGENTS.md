@@ -168,3 +168,50 @@ during the night; Dario learns he was alone.
 - Visual style: low-poly night village built from primitives (boxes, cones,
   cylinders), a dark blue palette, a few warm point lights. Decor and
   animations are the first thing to cut when time is short.
+
+## Git workflow
+
+- `main` is the delivery branch: protected on GitHub (PR required, no force
+  push). Nobody commits or pushes to it directly, neither humans nor agents.
+- `dev` is the integration branch. Every change starts from `dev` on its own
+  branch (`feature/lobby`, `feature/round`, `feature/village-3d`,
+  `fix/double-vote`, `docs/...`, `chore/...`).
+- Many small commits in Conventional Commits (`docs:`, `chore:`, `test:`,
+  `feat:`, `fix:`). One commit = one change you can explain. When possible:
+  the failing test, then the implementation, then the review fixes, as
+  separate commits.
+- For every behaviour change: a failing test first (keep its real output for
+  the PR), then the code, then the full suite.
+- Draft PR to `dev` after the suite passes and the review ran. A PR must be
+  readable in five minutes. Delivery is a PR from `dev` to `main`.
+- Only Matheo merges. Agents never merge and never force push.
+- Priorities: 1. a red suite on `dev` is fixed first; 2. the current roadmap
+  step; 3. the rest.
+
+## Tools: when and why
+
+- Review prompt `.claude/agents/relecteur.md`: after any code change, before
+  opening a PR, run it in a fresh read-only session (a new T3 thread or a
+  Claude `relecteur` subagent, possibly another provider than the author).
+  Why: a fresh context does not share the blind spots of the session that
+  wrote the code. Every remark is checked, then fixed or answered in the PR.
+- Skill `.claude/skills/nouvelle-etape/`: at the start of every roadmap step.
+  It reads the "Done when" criterion, creates the branch from `dev`, shows the
+  failing test, implements, verifies and launches the review. Why: the same
+  loop repeats at each step and must not lose a stage.
+- Hook `.claude/hooks/garde-git.py` (Claude Code PreToolUse on Bash) and git
+  hook `.githooks/pre-push` (every agent and human, enabled with
+  `git config core.hooksPath .githooks`): block pushes to `main`, force pushes
+  and reading `.env`. Why: the written rule can be forgotten, the hook cannot.
+- A rule given twice in a conversation is written here, with its date and
+  origin, in "Decisions made along the way".
+- Bonus: a GitHub Actions workflow running `npm test` on every PR.
+
+## Guardrails
+
+- Never read, print or commit a `.env` file or any secret; `.env` is ignored.
+- Never `git push --force`, never merge into `main` or `dev`.
+- Ask before installing a dependency.
+- No real personal data in code, tests, examples or pasted logs: fictional
+  names and identifiers only.
+- Keep normal permissions; never use a "skip all permissions" mode.
