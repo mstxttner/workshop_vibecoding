@@ -82,8 +82,8 @@ export function startApp(root: HTMLElement, socket: AppSocket, token: string): v
 
   socket.on(EVENTS.server.error, ({ message }) => {
     const roomGone = message === MESSAGES.roomNotFound || message === MESSAGES.roomFull;
-    if (rejoining || (inRoom && roomGone)) {
-      // The saved seat is gone: forget it and let the player start again.
+    if (rejoining || message === MESSAGES.seatTaken || (inRoom && roomGone)) {
+      // The saved seat is gone or taken over: forget it and let the player start again.
       rejoining = false;
       clearSavedRoom();
       showHome();
