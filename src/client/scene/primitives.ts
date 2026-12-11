@@ -26,6 +26,7 @@ export interface CharacterVisual {
   playerId: string;
   group: THREE.Group;
   youRing: THREE.Mesh | null;
+  nameBadge: THREE.Sprite;
   target: THREE.Vector3;
   // Track visual state so we only rebuild meshes when role/state/name changes.
   signature: string;
@@ -460,16 +461,15 @@ export function buildLandmark(id: LocationId): LandmarkVisual {
   return { id, group, hoverRing, label, baseLights, millBlades };
 }
 
-export function characterSignature(slot: CharacterSlot, compactLabel = false): string {
+export function characterSignature(slot: CharacterSlot): string {
   const labelTier = !slot.lying && slot.offsetIndex >= 4 ? slot.offsetIndex % 2 : 0;
-  return `${slot.name}|${slot.seat}|${slot.isYou}|${slot.lying}|${slot.connected}|${labelTier}|${compactLabel}`;
+  return `${slot.name}|${slot.seat}|${slot.isYou}|${slot.lying}|${slot.connected}|${labelTier}`;
 }
 
 // Build a simple low-poly character figure (cylinder body + sphere head + label).
 export function buildCharacterVisual(
   slot: CharacterSlot,
   initialPos: THREE.Vector3,
-  compactLabel = false,
 ): CharacterVisual {
   const group = new THREE.Group();
   group.position.copy(initialPos);
@@ -546,7 +546,6 @@ export function buildCharacterVisual(
     labelText = `${slot.name} (hors ligne)`;
   }
 
-  const labelScale = compactLabel && !slot.isYou && !slot.lying ? 0.8 : 1;
   const nameSprite = createLabelSprite(labelText, {
     bgColor: slot.lying
       ? "rgba(69, 10, 10, 0.85)"
@@ -559,8 +558,8 @@ export function buildCharacterVisual(
         ? "rgba(254, 240, 138, 0.9)"
         : "rgba(148, 163, 184, 0.55)",
     textColor: slot.lying ? "#fecaca" : "#f8fafc",
-    scaleX: CHARACTER_LABEL_SIZE.width * labelScale,
-    scaleY: CHARACTER_LABEL_SIZE.height * labelScale,
+    scaleX: CHARACTER_LABEL_SIZE.width,
+    scaleY: CHARACTER_LABEL_SIZE.height,
   });
   const badgeOffset = labelOffset(slot.lying, slot.offsetIndex);
   nameSprite.position.set(badgeOffset.x, badgeOffset.y, badgeOffset.z);
@@ -570,8 +569,9 @@ export function buildCharacterVisual(
     playerId: slot.playerId,
     group,
     youRing,
+    nameBadge: nameSprite,
     target: initialPos.clone(),
-    signature: characterSignature(slot, compactLabel),
+    signature: characterSignature(slot),
   };
 }
 

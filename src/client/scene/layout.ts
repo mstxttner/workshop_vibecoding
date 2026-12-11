@@ -271,6 +271,16 @@ export function resolveHitLocation(
   return slot ? slot.location : null;
 }
 
+export function characterLabelIds(
+  slots: CharacterSlot[], focusedPlayerId: PlayerId | null,
+): Set<PlayerId> {
+  if (slots.length <= 8) return new Set(slots.map((slot) => slot.playerId));
+  const selected = slots.find((slot) => slot.playerId === focusedPlayerId)
+    ?? slots.find((slot) => slot.lying)
+    ?? slots.find((slot) => slot.isYou);
+  return new Set(selected ? [selected.playerId] : []);
+}
+
 interface FramingTarget {
   x: number;
   y: number;

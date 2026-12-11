@@ -144,6 +144,10 @@ function renderDay(
     container.append(clues);
   }
 
+  if (view.votersTotal + 1 > 8) {
+    container.append(paragraph("Survole ou touche un personnage pour afficher son nom.", "hint"));
+  }
+
   let stopCountdown: StopCountdown | undefined;
   // The dead have no vote buttons; the living can move while discussing.
   if (view.you.alive) {
