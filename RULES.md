@@ -26,15 +26,16 @@ each seat stands at a different location (seat 1 Well, seat 2 Forge...).
 - Every living player secretly picks a location for the night.
 - Nobody sees the other characters during the night: each player only sees
   their own character.
-- Ends when all four have picked, or when the host forces it. A player who
-  did not pick stays at their current location.
+- Ends when all four have picked, or when the host skips the disconnected
+  players (see "Host skip" below). A skipped player stays at their current
+  location.
 
 ## Night, part 2: the hunt
 
 - Only the werewolf acts: they see where every player is hiding and pick one
   villager as the victim. Villagers wait.
-- Ends when the werewolf picks, or when the host forces it; then the server
-  picks a random villager.
+- Ends when the werewolf picks, or when the host skips a disconnected
+  werewolf; then the server picks a random villager.
 
 ## Dawn: the clues
 
@@ -61,8 +62,8 @@ during the night; Dario learns he was alone.
 - Each living player casts one final vote for another living player (no
   self-vote, no change, no second vote). Everyone sees how many votes are
   cast, nobody sees who voted for whom before the verdict.
-- Ends when all living players have voted, or when the host forces it; a
-  missing vote counts as an abstention.
+- Ends when all living players have voted, or when the host skips the
+  disconnected voters; a skipped vote counts as an abstention.
 
 ## Verdict
 
@@ -84,10 +85,18 @@ during the night; Dario learns he was alone.
 
 - The seat is kept. Reopening the game in the same browser (fictional session
   token stored locally) restores the player, their role and their view.
-- The round waits for them; the host can force the current step (see the
-  defaults above).
+- The round waits for them; the host can skip them (see "Host skip").
 - If the host is disconnected, the next connected player in seat order gets
   the host controls.
+
+## Host skip
+
+- The host can end the current step early only when every player who still
+  has to act is disconnected. The skip button is hidden otherwise, and the
+  server refuses a skip request while a connected player still has to act.
+- Why: a host who is a villager must not be able to cut the werewolf's hunt
+  short and turn the kill into a random one. Connected but slow players are
+  hurried along on Discord, like at a real table.
 
 ## What each player can see
 
