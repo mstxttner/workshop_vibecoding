@@ -76,7 +76,7 @@ export function attachGame(httpServer: HttpServer | Http2SecureServer) {
     } else {
       leaveRoom(room, playerId);
     }
-    if (room.hostId === null) {
+    if (room.hostId === null && (room.phase === "lobby" || room.phase === "verdict")) {
       rooms.delete(room.code);
     }
     return gameRoom;

@@ -57,6 +57,7 @@ export function joinRoom(room: Room, name: string, token: string): JoinResult {
   const returning = room.seats.find((seat) => seat.token === token);
   if (returning) {
     returning.connected = true;
+    room.hostId ??= returning.id;
     return { ok: true, playerId: returning.id };
   }
   if (room.round) {
