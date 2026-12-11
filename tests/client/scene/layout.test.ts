@@ -190,6 +190,48 @@ describe("scene layout", () => {
     expect(worldKeys.size).toBe(4);
   });
 
+  it("keeps the victim body at fixed coordinates when survivors arrive or leave", () => {
+    const buildDay = (
+      locations: [
+        PublicPlayer["location"],
+        PublicPlayer["location"],
+        PublicPlayer["location"],
+        PublicPlayer["location"],
+      ],
+    ): DayView => ({
+      phase: "day",
+      code: "ABCD",
+      you: { id: "p2", role: "villager", alive: true, location: locations[1] },
+      players: makePlayers(locations, [true, true, false, true]),
+      canSkip: false,
+      victimId: "p3",
+      bodyLocation: "forge",
+      clues: null,
+      votesCast: 0,
+      votersTotal: 3,
+      yourVote: null,
+    });
+
+    const bodyPos = (view: DayView) => {
+      const slot = characterSlots(view).find((s) => s.playerId === "p3");
+      expect(slot?.lying).toBe(true);
+      return characterPosition(slot!.location, slot!.offsetIndex);
+    };
+
+    const withBrunoAtForge = bodyPos(buildDay(["well", "forge", "forge", "mill"]));
+    const aloneAtForge = bodyPos(buildDay(["well", "chapel", "forge", "mill"]));
+    const allAtForge = bodyPos(buildDay(["forge", "forge", "forge", "forge"]));
+
+    expect(aloneAtForge).toEqual(withBrunoAtForge);
+    expect(allAtForge).toEqual(withBrunoAtForge);
+
+    // Body must also not collide with any survivor sharing the same location.
+    const crowdedSlots = characterSlots(buildDay(["forge", "forge", "forge", "forge"]));
+    const crowdedPositions = crowdedSlots.map((s) => characterPosition(s.location, s.offsetIndex));
+    const uniquePositions = new Set(crowdedPositions.map((p) => `${p.x},${p.y},${p.z}`));
+    expect(uniquePositions.size).toBe(4);
+  });
+
   it("draws nothing for players with a null location", () => {
     const hidingView: HidingView = {
       phase: "hiding",
