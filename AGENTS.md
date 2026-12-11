@@ -78,7 +78,7 @@ The full rules, with what each player sees in each phase, are in
 ## Style
 
 - Code, comments, commits and docs in English; every text shown to players in
-  French.
+  French. Exception: README.md is in French, for the players.
 - Simple, readable code that a student can explain: plain functions and
   objects, no clever abstractions, no class hierarchies unless needed.
 - Never fail silently: a refused action gets a clear message for the player.
