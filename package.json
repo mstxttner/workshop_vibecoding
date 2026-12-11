@@ -1,0 +1,13 @@
+{
+  "name": "loup-garou",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "prepare": "git config core.hooksPath .githooks"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
+}
