@@ -407,6 +407,7 @@ input:focus {
 }
 
 /* Keep finger taps on the 3D canvas from triggering browser scroll or zoom. */
+.village-stage,
 canvas,
 .scene-container,
 #scene-container {
