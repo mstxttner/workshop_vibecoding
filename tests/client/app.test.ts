@@ -517,6 +517,9 @@ describe("3D village scene integration in app", () => {
     } satisfies HidingView);
 
     expect(calls).toBe(1);
+    expect(root.querySelector(".stage-fallback")?.textContent).toBe(
+      "La vue 3D n'est pas disponible sur ce navigateur.",
+    );
     clickButton(root, "Puits");
     expect(emitted).toEqual([["night:hide", { location: "well" }]]);
 
@@ -531,6 +534,9 @@ describe("3D village scene integration in app", () => {
       hiddenCount: 1,
     } satisfies HidingView);
     expect(calls).toBe(1);
+    expect(root.querySelector(".stage-fallback")?.textContent).toBe(
+      "La vue 3D n'est pas disponible sur ce navigateur.",
+    );
   });
 
   it("ignores a second click from 3D or panel until the next view or error arrives", () => {
