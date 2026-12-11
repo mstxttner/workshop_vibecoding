@@ -215,3 +215,56 @@ during the night; Dario learns he was alone.
 - No real personal data in code, tests, examples or pasted logs: fictional
   names and identifiers only.
 - Keep normal permissions; never use a "skip all permissions" mode.
+
+## Roadmap
+
+### Step 0: workshop tooling
+- Goal: the review prompt, the skill and the hooks are in the repo and proven
+  before any game code.
+- Deliverables: `.claude/agents/relecteur.md`, `.claude/skills/nouvelle-etape/SKILL.md`,
+  `.claude/hooks/garde-git.py`, `.claude/settings.json`, `.githooks/pre-push`.
+- Done when: `echo '{"tool_input":{"command":"git push origin main"}}' | python3 .claude/hooks/garde-git.py`
+  exits 2 with a clear message and the same with `git status` exits 0; the
+  pre-push hook refuses a push targeting `main` in a dry run against a
+  throwaway local bare remote.
+
+### Step 1: lobby of four
+- Goal: create a room, share its code, four players join.
+- Deliverables: `npm test`, `npm run dev`, room creation and join over
+  Socket.IO, lobby screen.
+- Done when: an automated test connects four distinct clients with the same
+  code and all four see the four seats, and a fifth client is refused with
+  "Salle complète (4/4)"; the same works by hand with five browser tabs.
+
+### Step 2: multiplayer round
+- Goal: a full round (hiding, hunt, dawn, vote, verdict) with plain UI.
+- Done when: an automated test plays a round with four clients to the
+  verdict, and tests prove that no player receives another player's role or
+  clues before the verdict, that a player cannot vote twice, that the dead
+  cannot vote, that a tie gives a draw, and that the dawn clues follow the
+  rules (who was with you, who left, witnesses).
+
+### Step 3: 3D village
+- Goal: the same round played in a low-poly 3D square.
+- Done when: in four tabs, all players see the body at the same location,
+  move between locations by clicking, each sees only their own clues, and the
+  round is finished from the 3D interface.
+
+### Step 4: demo and delivery
+- Goal: a demo-ready build and a delivery PR.
+- Done when: `npm test` passes, a four-tab demo covers the whole flow, two
+  devices play through the shared tunnel URL, and the `dev` to `main` PR is
+  open with `RETRO.md` and the presentation notes.
+
+## Decisions made along the way
+
+- 2026-12-11: the T3-generated initial commit (README and icon) stays the
+  root of `main`; `dev` starts from it instead of a new empty commit (origin:
+  Claude while inspecting the repo, no objection from Matheo).
+- 2026-12-11: the lantern sabotage from the first brief is replaced by a
+  classic werewolf kill with a murder-mystery investigation (origin: Matheo
+  during the grill-me interview: "je veux vraiment un loup garou comme le jeu
+  de cartes et murder mystery en 3d pas les lanternes").
+- 2026-12-11: AGENTS.md is the single source of truth; CLAUDE.md only imports
+  it so Claude Code and Codex read the same rules (origin: Claude, because
+  several providers work on this repo).
