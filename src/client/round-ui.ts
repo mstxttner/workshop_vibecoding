@@ -21,6 +21,7 @@ export interface RoundHandlers {
 }
 
 type RoundView = HidingView | HuntView | DayView | VerdictView;
+type StopCountdown = () => void;
 
 function element(tag: string, className: string, text = ""): HTMLElement {
   const node = document.createElement(tag);
@@ -44,21 +45,25 @@ function button(text: string, disabled: boolean, onClick: () => void): HTMLButto
 }
 
 // Renders the panel for any non-lobby view into `container` (replacing its content).
-export function renderRound(container: HTMLElement, view: RoundView, handlers: RoundHandlers): void {
+export function renderRound(
+  container: HTMLElement, view: RoundView, handlers: RoundHandlers,
+): StopCountdown | undefined {
   container.replaceChildren();
 
   if (view.you.role !== null) {
     container.append(paragraph(roleText(view.you.role), "role-banner"));
   }
 
+  let stopCountdown: StopCountdown | undefined;
   if (view.phase === "hiding") renderHiding(container, view, handlers);
   else if (view.phase === "hunt") renderHunt(container, view, handlers);
-  else if (view.phase === "day") renderDay(container, view, handlers);
+  else if (view.phase === "day") stopCountdown = renderDay(container, view, handlers);
   else renderVerdict(container, view);
 
   if (view.canSkip) {
     container.append(button("Passer les joueurs absents", false, () => handlers.onSkip()));
   }
+  return stopCountdown;
 }
 
 function renderHiding(container: HTMLElement, view: HidingView, handlers: RoundHandlers): void {
@@ -98,7 +103,32 @@ function renderHunt(container: HTMLElement, view: HuntView, handlers: RoundHandl
   container.append(targets);
 }
 
-function renderDay(container: HTMLElement, view: DayView, handlers: RoundHandlers): void {
+function startVoteCountdown(
+  countdown: HTMLElement, votes: HTMLElement, delayMs: number,
+): StopCountdown {
+  const voteOpensAt = Date.now() + delayMs;
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+
+  function update(): void {
+    const remaining = voteOpensAt - Date.now();
+    if (remaining <= 0) {
+      countdown.remove();
+      for (const vote of votes.querySelectorAll("button")) vote.disabled = false;
+      return;
+    }
+    const seconds = Math.ceil(remaining / 1000);
+    const minutes = Math.floor(seconds / 60);
+    countdown.textContent = `Vote dans ${minutes}:${String(seconds % 60).padStart(2, "0")}`;
+    timeout = setTimeout(update, remaining - (seconds - 1) * 1000);
+  }
+
+  update();
+  return () => clearTimeout(timeout);
+}
+
+function renderDay(
+  container: HTMLElement, view: DayView, handlers: RoundHandlers,
+): StopCountdown | undefined {
   const victim = playerName(view.players, view.victimId);
   container.append(
     paragraph(`${victim} a été retrouvé·e mort·e ${placeText(view.bodyLocation)}.`, "body"),
@@ -114,22 +144,31 @@ function renderDay(container: HTMLElement, view: DayView, handlers: RoundHandler
     container.append(clues);
   }
 
-  // The dead have no vote buttons; the living move around and vote for any other living player.
+  let stopCountdown: StopCountdown | undefined;
+  // The dead have no vote buttons; the living can move while discussing.
   if (view.you.alive) {
     container.append(paragraph("Clique sur un lieu pour te déplacer.", "hint"));
     const hasVoted = view.yourVote !== null;
+    const countdown = !hasVoted && view.voteDelayMs > 0 ? paragraph("", "progress") : null;
+    if (countdown) container.append(countdown);
     const votes = element("div", "votes");
     for (const player of view.players) {
       if (player.id === view.you.id || !player.alive) continue;
-      votes.append(button(`Voter contre ${playerName(view.players, player.id)}`, hasVoted, () => handlers.onVote(player.id)));
+      votes.append(button(
+        `Voter contre ${playerName(view.players, player.id)}`,
+        hasVoted || countdown !== null,
+        () => handlers.onVote(player.id),
+      ));
     }
     container.append(votes);
+    if (countdown) stopCountdown = startVoteCountdown(countdown, votes, view.voteDelayMs);
 
     if (view.yourVote !== null) {
       container.append(paragraph(`Tu as voté contre ${playerName(view.players, view.yourVote)}.`));
     }
   }
   container.append(paragraph(`${view.votesCast}/${view.votersTotal} votes`, "progress"));
+  return stopCountdown;
 }
 
 function renderVerdict(container: HTMLElement, view: VerdictView): void {

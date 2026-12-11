@@ -71,6 +71,7 @@ function dayView(overrides: Partial<DayView> = {}): DayView {
     victimId: "p3",
     bodyLocation: "chapel",
     clues: { yourHidingSpot: "well", sharedWith: [], sawLeave: null, witnessed: null },
+    voteDelayMs: 0,
     votesCast: 0,
     votersTotal: 3,
     yourVote: null,

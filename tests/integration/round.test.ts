@@ -119,11 +119,13 @@ function assertPrivatePackets(
 describe("Socket.IO round", () => {
   let game: ReturnType<typeof attachGame>;
   let url: string;
+  let gameTime: number;
   const clients: Player[] = [];
 
   beforeEach(async () => {
+    gameTime = 0;
     const server = createServer();
-    game = attachGame(server);
+    game = attachGame(server, () => gameTime);
     const listening = once(server, "listening");
     server.listen(0, "127.0.0.1");
     await listening;
@@ -201,11 +203,17 @@ describe("Socket.IO round", () => {
     ];
     for (const [index, privateClues] of clues) {
       expect(dawn[index].clues).toEqual(privateClues);
-      expect(dawn[index]).toMatchObject({ victimId: ids[victim], bodyLocation: "forge", votesCast: 0 });
+      expect(dawn[index]).toMatchObject({
+        victimId: ids[victim], bodyLocation: "forge", voteDelayMs: 60_000, votesCast: 0,
+      });
       expect(dawn[index].players.map(({ location }, seat) => (
         seat === victim ? location === "forge" : location === initial[seat].you.location
       ))).toEqual([true, true, true, true]);
     }
+
+    await refused(players[wolf], MESSAGES.discussionInProgress, () => {
+      players[wolf].socket.emit("day:vote", { targetId: ids[companion] });
+    });
 
     const destination = dawn[wolf].you.location === "mill" ? "chapel" : "mill";
     const moved = await update(players, "day", () => {
@@ -217,6 +225,7 @@ describe("Socket.IO round", () => {
     await refused(players[victim], MESSAGES.deadCannotAct, () => {
       players[victim].socket.emit("day:vote", { targetId: ids[wolf] });
     });
+    gameTime += 60_000;
     const firstVote = await update(players, "day", () => {
       players[wolf].socket.emit("day:vote", { targetId: ids[companion] });
     });
@@ -252,7 +261,7 @@ describe("Socket.IO round", () => {
       });
 
       expect(player.errors).toEqual(
-        index === wolf ? [{ message: MESSAGES.alreadyDone }] :
+        index === wolf ? [{ message: MESSAGES.discussionInProgress }, { message: MESSAGES.alreadyDone }] :
           index === victim ? [{ message: MESSAGES.deadCannotAct }] : [],
       );
       expect(verdicts[index]).toMatchObject({
@@ -442,6 +451,7 @@ describe("Socket.IO round", () => {
       players[wolf].socket.emit("night:hunt", { victimId: ids[victim] });
     });
 
+    gameTime += 60_000;
     await update(players, "day", () => {
       players[firstVoter].socket.emit("day:vote", { targetId: ids[absentVoter] });
     });

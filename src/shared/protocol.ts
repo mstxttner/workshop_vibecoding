@@ -111,6 +111,7 @@ export interface DayView extends BaseView {
   victimId: PlayerId;
   bodyLocation: LocationId;
   clues: Clues | null; // null for the dead player
+  voteDelayMs: number; // remaining discussion time on the server
   votesCast: number;
   votersTotal: number; // living players: 3
   yourVote: PlayerId | null;

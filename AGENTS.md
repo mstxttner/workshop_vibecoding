@@ -247,3 +247,5 @@ The full rules, with what each player sees in each phase, are in
   macOS and Linux and phones with touch (iOS Safari, Android Chrome);
   `npm test` must pass on Windows, macOS and Linux in CI (origin: Matheo
   during step 3, "l'objectif c'est aussi que ce soit cross platform").
+- 2026-12-11: voting opens 60 seconds after dawn so players have time to
+  discuss on Discord (origin: Matheo during the phone demo).

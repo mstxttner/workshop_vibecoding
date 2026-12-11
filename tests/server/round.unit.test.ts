@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   canSkip,
   cluesFor,
@@ -29,6 +29,9 @@ const context: ViewContext = {
 };
 const ok = { ok: true };
 
+beforeEach(() => vi.useFakeTimers({ toFake: ["Date"] }));
+afterEach(() => vi.useRealTimers());
+
 function refusal(message: string) {
   return { ok: false, message };
 }
@@ -45,6 +48,7 @@ function startHunt(brunoSpot: LocationId = "well", aliceSpot: LocationId = "well
 function startDay() {
   const round = startHunt();
   hunt(round, "p1", "p3");
+  vi.setSystemTime(Date.now() + 60_000);
   return round;
 }
 
@@ -59,6 +63,7 @@ describe("night", () => {
       hidingSpots: {},
       victimId: null,
       votes: {},
+      voteOpensAt: 0,
     });
   });
 
@@ -107,6 +112,23 @@ describe("night", () => {
 });
 
 describe("day and verdict", () => {
+  it("opens voting one minute after dawn, independently of connected clients", () => {
+    const round = startHunt();
+    expect(hunt(round, "p1", "p3")).toEqual(ok);
+    expect(vote(round, "p2", "p1")).toEqual(refusal(MESSAGES.discussionInProgress));
+    expect(viewFor(round, "p2", context)).toMatchObject({ voteDelayMs: 60_000 });
+    expect(move(round, "p2", "mill")).toEqual(ok);
+
+    vi.setSystemTime(Date.now() + 59_999);
+    expect(viewFor(round, "p2", context)).toMatchObject({ voteDelayMs: 1 });
+    expect(vote(round, "p2", "p1").ok).toBe(false);
+    expect(round.votes).toEqual({});
+
+    vi.setSystemTime(Date.now() + 1);
+    expect(viewFor(round, "p2", context)).toMatchObject({ voteDelayMs: 0 });
+    expect(vote(round, "p2", "p1")).toEqual(ok);
+  });
+
   it("allows only living players to move to known locations during the day", () => {
     expect(move(startHunt(), "p1", "chapel")).toEqual(refusal(MESSAGES.wrongPhase));
     const round = startDay();
@@ -299,6 +321,7 @@ describe("per-player views", () => {
     expect(round.phase).toBe("hunt");
     expectPrivateViews();
     hunt(round, "p1", "p3");
+    vi.setSystemTime(Date.now() + 60_000);
     vote(round, "p1", "p4");
     vote(round, "p2", "p1");
     expect(round.phase).toBe("day");
