@@ -585,4 +585,47 @@ describe("3D village scene integration in app", () => {
     created[0]!.clickLocation("mill");
     expect(emitted.splice(0)).toEqual([["day:move", { location: "mill" }]]);
   });
+
+  it("suspends panel and 3D actions on disconnect until a new view arrives after reconnect", () => {
+    const { socket, emitted, fire } = fakeSocket();
+    const { createScene, created } = fakeSceneFactory();
+    startApp(root, socket, "tok-a", createScene);
+
+    const players = fourPlayers();
+    const dayView: DayView = {
+      code: "KXQR",
+      phase: "day",
+      you: { id: "p1", role: "villager", alive: true, location: "well" },
+      players: players.map((p) => (p.id === "p2" ? { ...p, alive: false, location: "forge" as const } : p)),
+      canSkip: false,
+      victimId: "p2",
+      bodyLocation: "forge",
+      clues: { yourHidingSpot: "well", sharedWith: [], sawLeave: null, witnessed: null },
+      votesCast: 0,
+      votersTotal: 3,
+      yourVote: null,
+    };
+    fire("view", dayView);
+
+    fire("disconnect", "transport close");
+    clickButton(root, "Voter contre Chloe");
+    created[0]!.clickLocation("chapel");
+    expect(emitted).toEqual([]);
+
+    // Reconnecting sends room:join, but actions stay suspended until the new view arrives.
+    fire("connect");
+    expect(emitted.splice(0)).toEqual([["room:join", { code: "KXQR", name: "Alice", token: "tok-a" }]]);
+    clickButton(root, "Voter contre Chloe");
+    created[0]!.clickLocation("chapel");
+    expect(emitted).toEqual([]);
+
+    // First view after reconnection re-enables both 3D and panel actions.
+    fire("view", dayView);
+    created[0]!.clickLocation("chapel");
+    expect(emitted.splice(0)).toEqual([["day:move", { location: "chapel" }]]);
+
+    fire("view", { ...dayView, you: { ...dayView.you, location: "chapel" } });
+    clickButton(root, "Voter contre Chloe");
+    expect(emitted.splice(0)).toEqual([["day:vote", { targetId: "p3" }]]);
+  });
 });
