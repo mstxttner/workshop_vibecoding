@@ -7,8 +7,13 @@ on:
     branches: [dev, main]
 
 jobs:
-  test:
-    runs-on: ubuntu-latest
+  matrix:
+    name: test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,3 +22,19 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+
+  # Required status check for branch protection: stays named exactly "test"
+  # while aggregating all three OS matrix jobs.
+  test:
+    name: test
+    needs: matrix
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify matrix result
+        run: |
+          if [ "${{ needs.matrix.result }}" != "success" ]; then
+            echo "Matrix test job finished with status: ${{ needs.matrix.result }}" >&2
+            exit 1
+          fi
+          echo "All OS test jobs passed."
