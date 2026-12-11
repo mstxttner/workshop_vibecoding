@@ -53,6 +53,7 @@ const PRESETS: DemoPreset[] = [
       return {
         phase: "lobby",
         code: "DEMO",
+        maxPlayers: 4,
         you: { id: "p2", role: null, alive: true, location: "forge" },
         players: makePlayers(["well", "forge", "chapel", "mill"]),
         canSkip: false,

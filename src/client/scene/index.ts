@@ -119,13 +119,14 @@ export function createVillageScene(
   let currentView: PlayerView | null = null;
   let hoveredLocation: LocationId | null = null;
   let cameraDistance = 18;
+  let activeSlotsPerLocation = 4;
   let disposed = false;
 
   // Keep the entire village square (all slots and labels) framed on any viewport.
   function updateCameraFraming(w: number, h: number): void {
     const safeW = Math.max(w, 1);
     const safeH = Math.max(h, 1);
-    cameraDistance = cameraDistanceForViewport(safeW, safeH);
+    cameraDistance = cameraDistanceForViewport(safeW, safeH, activeSlotsPerLocation);
     camera.aspect = safeW / safeH;
     camera.far = Math.max(90, cameraDistance + 40);
     camera.updateProjectionMatrix();
@@ -323,13 +324,23 @@ export function createVillageScene(
 
     // 2. Reconcile visible characters strictly from characterSlots(view)
     const slots = characterSlots(view);
+    const neededSlots = slots.reduce(
+      (max, slot) => (slot.lying ? max : Math.max(max, slot.offsetIndex + 1)),
+      4,
+    );
+    if (neededSlots !== activeSlotsPerLocation) {
+      activeSlotsPerLocation = neededSlots;
+      updateCameraFraming(container.clientWidth, container.clientHeight);
+    }
+
+    const compactLabel = slots.length > 8;
     const visibleIds = new Set<string>();
 
     for (const slot of slots) {
       visibleIds.add(slot.playerId);
       const pos = characterPosition(slot.location, slot.offsetIndex);
       const targetVec = new THREE.Vector3(pos.x, pos.y, pos.z);
-      const sig = characterSignature(slot);
+      const sig = characterSignature(slot, compactLabel);
       const existing = characters.get(slot.playerId);
 
       if (existing && existing.signature === sig) {
@@ -345,7 +356,7 @@ export function createVillageScene(
           charactersRoot.remove(existing.group);
           disposeObject3D(existing.group);
         }
-        const created = buildCharacterVisual(slot, startPos);
+        const created = buildCharacterVisual(slot, startPos, compactLabel);
         created.target.copy(targetVec);
         charactersRoot.add(created.group);
         characters.set(slot.playerId, created);
