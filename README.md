@@ -2,7 +2,7 @@
 
 # Loup Garou
 
-Jeu navigateur pour quatre amis (un loup-garou, trois villageois) sur une petite place de village en 3D, pensé pour être joué en vocal sur Discord.
+Jeu navigateur pour 4 à 32 personnes (un loup-garou et des villageois) sur une petite place de village en 3D, pensé pour être joué en vocal sur Discord.
 
 ## Lancer le jeu
 
@@ -29,7 +29,7 @@ npm test
 
 ## Jouer à distance (tunnel)
 
-Pour inviter les trois autres joueurs sur plusieurs appareils sans rien déployer :
+Pour inviter les autres joueurs sur plusieurs appareils sans rien déployer :
 
 1. Démarrer le jeu en local avec `npm run dev` et noter le port affiché par Vite (par exemple `5173`).
 2. Dans un second terminal, ouvrir un tunnel temporaire gratuit vers ce port avec [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) (l'hôte `.trycloudflare.com` est déjà autorisé dans la configuration Vite) :

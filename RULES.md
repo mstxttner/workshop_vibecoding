@@ -10,20 +10,22 @@ phase.
 
 ## Lobby
 
-- Exactly four seats. The creator is the host. A fifth join attempt is
-  refused with "Salle complète (4/4)".
+- The creator is the host and sets the room capacity from 4 to 32 seats.
+  The default is four. A full room refuses new players with a message such
+  as "Salle complète (4/4)" or "Salle complète (32/32)".
 - Before the round starts, a disconnected player frees their seat. A tab
   reload counts as a disconnection: the player comes back on a free seat,
   and the host role moves to the next seat if the host reloaded.
 - Opening the game in a second tab with the same session token (a duplicated
   tab) takes the seat over; the first tab is told so and closed.
-- The host starts the round only when four players are present.
+- The host starts the round only when all configured seats are filled.
 
 ## Locations
 
 Four night locations around the square: Well, Forge, Chapel, Mill (shown in
 French in the UI). Each player always has a current location; at the start
-each seat stands at a different location (seat 1 Well, seat 2 Forge...).
+seats are distributed across the four locations in order (seat 1 Well,
+seat 2 Forge, seat 5 Well again).
 
 ## Night, part 1: hiding
 
@@ -31,7 +33,7 @@ each seat stands at a different location (seat 1 Well, seat 2 Forge...).
   final.
 - Nobody sees the other characters during the night: each player only sees
   their own character.
-- Ends when all four have picked, or when the host skips the disconnected
+- Ends when everyone has picked, or when the host skips the disconnected
   players (see "Host skip" below). A skipped player stays at their current
   location.
 
@@ -77,8 +79,7 @@ during the night; Dario learns he was alone.
 
 - The single most-voted player is eliminated.
   - The werewolf is eliminated: villagers win.
-  - A villager is eliminated: the werewolf wins (one werewolf against one
-    villager left).
+  - A villager is eliminated: the werewolf wins.
 - A tie for the most votes (including no vote at all): draw.
 - The verdict reveals every role, every night location, the victim choice and
   every vote. The round is over.
