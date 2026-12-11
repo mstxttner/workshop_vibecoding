@@ -4,7 +4,7 @@ import { startApp } from "../../src/client/app";
 import type { AppSocket } from "../../src/client/app";
 import { MESSAGES } from "../../src/shared/messages";
 import { getSavedRoom, saveRoom } from "../../src/client/session";
-import type { LobbyView } from "../../src/shared/protocol";
+import type { HidingView, LobbyView } from "../../src/shared/protocol";
 
 // A fake socket: records what the app emits and lets the test fire events.
 function fakeSocket() {
@@ -85,5 +85,27 @@ describe("app start-up and automatic re-join (review remark on lot U)", () => {
     fire("view", lobby("NEWR"));
     expect(getSavedRoom()?.code).toBe("NEWR");
     expect(root.textContent).toContain("NEWR");
+  });
+
+  it("renders the hiding panel and sends the selected location", () => {
+    const { socket, emitted, fire } = fakeSocket();
+    startApp(root, socket, "tok-a");
+    const room = lobby("NEWR");
+    const hiding: HidingView = {
+      code: room.code,
+      phase: "hiding",
+      you: { ...room.you, role: "villager" },
+      players: room.players,
+      canSkip: false,
+      yourHidingSpot: null,
+      hiddenCount: 0,
+    };
+    fire("view", hiding);
+
+    expect(root.textContent).toContain("Où te caches-tu ?");
+    const well = [...root.querySelectorAll("button")].find((button) => button.textContent === "Puits");
+    expect(well).toBeDefined();
+    well?.click();
+    expect(emitted).toEqual([["night:hide", { location: "well" }]]);
   });
 });
