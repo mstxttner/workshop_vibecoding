@@ -269,6 +269,16 @@ describe("Socket.IO round", () => {
         { voterId: ids[witness], targetId: ids[wolf] },
       ]));
     }
+
+    const code = verdicts[0].code;
+    for (const { socket } of players) {
+      socket.disconnect();
+    }
+    await vi.waitFor(() => expect(game.sockets.sockets.size).toBe(0), { timeout: 1200, interval: 10 });
+    const visitor = await connect();
+    await refused(visitor, MESSAGES.roomNotFound, () => {
+      visitor.socket.emit("room:join", { code, ...identity("Alice") });
+    });
   });
 
   it("allows only the host to start a full lobby once", async () => {
@@ -359,5 +369,37 @@ describe("Socket.IO round", () => {
         role: initial[index + 1].you.role!,
       });
     }
+  });
+
+  it("keeps an active round room when everyone disconnects and makes the first returner host", async () => {
+    const { players, code } = await fullLobby();
+    const initial = await update(players, "hiding", () => players[0].socket.emit("round:start"));
+
+    for (const { socket } of players) {
+      socket.disconnect();
+    }
+    await vi.waitFor(() => expect(game.sockets.sockets.size).toBe(0), { timeout: 1200, interval: 10 });
+
+    const returning = await connect();
+    const [resumed] = await update([returning], "hiding", () => {
+      returning.socket.emit("room:join", { code, ...identity("Chloe") });
+    });
+    expect(resumed.you).toEqual(initial[2].you);
+    expect(resumed.players.map(({ id, connected, isHost }) => ({ id, connected, isHost }))).toEqual([
+      { id: "p1", connected: false, isHost: false },
+      { id: "p2", connected: false, isHost: false },
+      { id: "p3", connected: true, isHost: true },
+      { id: "p4", connected: false, isHost: false },
+    ]);
+
+    const [hidden] = await update([returning], "hiding", () => {
+      returning.socket.emit("night:hide", { location: "chapel" });
+    });
+    expect(hidden.canSkip).toBe(true);
+    await update([returning], "hunt", () => returning.socket.emit("host:skip"));
+    assertPrivatePackets(returning.packets, {
+      playerId: initial[2].you.id,
+      role: initial[2].you.role!,
+    });
   });
 });
