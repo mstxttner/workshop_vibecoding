@@ -229,3 +229,7 @@ The full rules, with what each player sees in each phase, are in
   and the player re-joins as a new seat (the host role may pass to the next
   seat); only during the round is the seat kept (origin: question from the
   lobby server review, Claude kept RULES.md as written).
+- 2026-12-11: commits and PRs carry no AI co-author or "generated with"
+  line; they go out under Matheo's git identity. Who did what stays recorded
+  in RETRO.md and docs/preuves.md (origin: Matheo, "tu mets pas en co
+  author, fais comme si t'étais moi").
