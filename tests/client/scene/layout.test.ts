@@ -1,0 +1,229 @@
+import { describe, expect, it } from "vitest";
+import { LOCATION_IDS } from "../../../src/shared/locations";
+import type {
+  DayView,
+  HidingView,
+  HuntView,
+  LobbyView,
+  PublicPlayer,
+  VerdictView,
+} from "../../../src/shared/protocol";
+import {
+  characterPosition,
+  characterSlots,
+  lightingFor,
+  locationPosition,
+  seatColor,
+  slotOffset,
+} from "../../../src/client/scene/layout";
+
+function makePlayers(
+  locations: [PublicPlayer["location"], PublicPlayer["location"], PublicPlayer["location"], PublicPlayer["location"]],
+  aliveFlags: [boolean, boolean, boolean, boolean] = [true, true, true, true],
+): PublicPlayer[] {
+  const names = ["Alice", "Bruno", "Chloe", "Dario"];
+  return names.map((name, i) => ({
+    id: `p${i + 1}`,
+    name,
+    seat: i + 1,
+    connected: true,
+    alive: aliveFlags[i],
+    isHost: i === 0,
+    location: locations[i],
+  }));
+}
+
+describe("scene layout", () => {
+  it("gives distinct positions to all four locations", () => {
+    const positions = LOCATION_IDS.map((id) => locationPosition(id));
+    const keys = new Set(positions.map((p) => `${p.x},${p.y},${p.z}`));
+    expect(keys.size).toBe(LOCATION_IDS.length);
+  });
+
+  it("shows only your own character during hiding and hunt", () => {
+    const hidingView: HidingView = {
+      phase: "hiding",
+      code: "ABCD",
+      you: { id: "p2", role: "villager", alive: true, location: "forge" },
+      players: makePlayers([null, "forge", null, null]),
+      canSkip: false,
+      yourHidingSpot: "forge",
+      hiddenCount: 1,
+    };
+
+    const hidingSlots = characterSlots(hidingView);
+    expect(hidingSlots).toHaveLength(1);
+    expect(hidingSlots[0]).toMatchObject({
+      playerId: "p2",
+      location: "forge",
+      offsetIndex: 0,
+      isYou: true,
+      lying: false,
+    });
+
+    // Even the werewolf only gets their own PublicPlayer.location during hunt;
+    // HuntView.hidingSpots must not leak extra 3D characters on the square.
+    const huntView: HuntView = {
+      phase: "hunt",
+      code: "ABCD",
+      you: { id: "p1", role: "werewolf", alive: true, location: "well" },
+      players: makePlayers(["well", null, null, null]),
+      canSkip: false,
+      hidingSpots: [
+        { playerId: "p1", location: "well" },
+        { playerId: "p2", location: "well" },
+        { playerId: "p3", location: "forge" },
+        { playerId: "p4", location: "chapel" },
+      ],
+    };
+
+    const huntSlots = characterSlots(huntView);
+    expect(huntSlots).toHaveLength(1);
+    expect(huntSlots[0]).toMatchObject({
+      playerId: "p1",
+      location: "well",
+      offsetIndex: 0,
+      isYou: true,
+      lying: false,
+    });
+  });
+
+  it("shows all living players at their location and the victim lying at bodyLocation during day and verdict", () => {
+    const dayView: DayView = {
+      phase: "day",
+      code: "ABCD",
+      you: { id: "p2", role: "villager", alive: true, location: "forge" },
+      players: makePlayers(["well", "forge", "chapel", "mill"], [true, true, false, true]),
+      canSkip: false,
+      victimId: "p3",
+      bodyLocation: "chapel",
+      clues: {
+        yourHidingSpot: "well",
+        sharedWith: ["p1"],
+        sawLeave: "p1",
+        witnessed: null,
+      },
+      votesCast: 0,
+      votersTotal: 3,
+      yourVote: null,
+    };
+
+    const daySlots = characterSlots(dayView);
+    expect(daySlots).toHaveLength(4);
+    expect(daySlots.find((s) => s.playerId === "p1")).toMatchObject({
+      location: "well",
+      isYou: false,
+      lying: false,
+    });
+    expect(daySlots.find((s) => s.playerId === "p2")).toMatchObject({
+      location: "forge",
+      isYou: true,
+      lying: false,
+    });
+    expect(daySlots.find((s) => s.playerId === "p3")).toMatchObject({
+      location: "chapel",
+      isYou: false,
+      lying: true,
+    });
+    expect(daySlots.find((s) => s.playerId === "p4")).toMatchObject({
+      location: "mill",
+      isYou: false,
+      lying: false,
+    });
+
+    const verdictView: VerdictView = {
+      phase: "verdict",
+      code: "ABCD",
+      you: { id: "p2", role: "villager", alive: true, location: "forge" },
+      players: makePlayers(["well", "forge", "chapel", "mill"], [true, true, false, true]),
+      canSkip: false,
+      outcome: "villagers",
+      eliminatedId: "p1",
+      victimId: "p3",
+      bodyLocation: "chapel",
+      roles: [
+        { playerId: "p1", role: "werewolf" },
+        { playerId: "p2", role: "villager" },
+        { playerId: "p3", role: "villager" },
+        { playerId: "p4", role: "villager" },
+      ],
+      nightLocations: [
+        { playerId: "p1", location: "well" },
+        { playerId: "p2", location: "well" },
+        { playerId: "p3", location: "chapel" },
+        { playerId: "p4", location: "mill" },
+      ],
+      votes: [
+        { voterId: "p1", targetId: "p4" },
+        { voterId: "p2", targetId: "p1" },
+        { voterId: "p4", targetId: "p1" },
+      ],
+    };
+
+    const verdictSlots = characterSlots(verdictView);
+    expect(verdictSlots).toHaveLength(4);
+    // Only the night victim lies down; the voted-out player stays standing.
+    expect(verdictSlots.find((s) => s.playerId === "p3")?.lying).toBe(true);
+    expect(verdictSlots.find((s) => s.playerId === "p1")?.lying).toBe(false);
+  });
+
+  it("gives four distinct offsets when four players share one location", () => {
+    const lobbyView: LobbyView = {
+      phase: "lobby",
+      code: "ABCD",
+      you: { id: "p1", role: null, alive: true, location: "well" },
+      players: makePlayers(["well", "well", "well", "well"]),
+      canSkip: false,
+      canStart: true,
+    };
+
+    const slots = characterSlots(lobbyView);
+    expect(slots).toHaveLength(4);
+    expect(slots.map((s) => s.offsetIndex).sort()).toEqual([0, 1, 2, 3]);
+
+    const offsets = slots.map((s) => slotOffset(s.offsetIndex));
+    const offsetKeys = new Set(offsets.map((o) => `${o.x},${o.y},${o.z}`));
+    expect(offsetKeys.size).toBe(4);
+
+    const worldPositions = slots.map((s) => characterPosition(s.location, s.offsetIndex));
+    const worldKeys = new Set(worldPositions.map((p) => `${p.x},${p.y},${p.z}`));
+    expect(worldKeys.size).toBe(4);
+  });
+
+  it("draws nothing for players with a null location", () => {
+    const hidingView: HidingView = {
+      phase: "hiding",
+      code: "ABCD",
+      you: { id: "p1", role: "villager", alive: true, location: "well" },
+      players: makePlayers([null, null, null, null]),
+      canSkip: false,
+      yourHidingSpot: null,
+      hiddenCount: 0,
+    };
+
+    expect(characterSlots(hidingView)).toEqual([]);
+  });
+
+  it("uses dark night lighting for hiding/hunt and brighter cold dawn lighting for day/verdict", () => {
+    const hiding = lightingFor("hiding");
+    const hunt = lightingFor("hunt");
+    const day = lightingFor("day");
+    const verdict = lightingFor("verdict");
+    const lobby = lightingFor("lobby");
+
+    expect(hiding).toEqual(hunt);
+    expect(hiding.mode).toBe("night");
+
+    expect(day).toEqual(verdict);
+    expect(day.mode).toBe("dawn");
+
+    expect(day.ambientIntensity).toBeGreaterThan(hiding.ambientIntensity);
+    expect(day.directionalIntensity).toBeGreaterThan(hiding.directionalIntensity);
+    expect(lobby.mode).toBe("lobby");
+  });
+
+  it("assigns four distinct colours to the four seats", () => {
+    const colors = [1, 2, 3, 4].map((seat) => seatColor(seat));
+    expect(new Set(colors).size).toBe(4);
+  });
+});
