@@ -96,6 +96,9 @@ during the night; Dario learns he was alone.
 - The round waits for them; the host can skip them (see "Host skip").
 - If the host is disconnected, the next connected player in seat order gets
   the host controls.
+- While the round has not reached the verdict, the room stays alive even if
+  every player disconnects; the first player who comes back gets the host
+  controls. Rooms in the lobby or at the verdict are deleted when empty.
 
 ## Host skip
 
@@ -108,7 +111,9 @@ during the night; Dario learns he was alone.
 
 Known side effect, accepted: during the hunt only the werewolf has to act,
 so a skip offered while one player is disconnected tells the host that this
-player is the werewolf. It only happens when the werewolf drops out.
+player is the werewolf. It only happens when the werewolf drops out. The
+reverse also holds: a player who drops out during the hunt with no skip
+offered is a villager.
 
 ## What each player can see
 
