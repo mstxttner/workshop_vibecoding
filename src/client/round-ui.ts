@@ -114,8 +114,9 @@ function renderDay(container: HTMLElement, view: DayView, handlers: RoundHandler
     container.append(clues);
   }
 
-  // The dead have no vote buttons; the living vote for any other living player.
+  // The dead have no vote buttons; the living move around and vote for any other living player.
   if (view.you.alive) {
+    container.append(paragraph("Clique sur un lieu pour te déplacer.", "hint"));
     const hasVoted = view.yourVote !== null;
     const votes = element("div", "votes");
     for (const player of view.players) {
