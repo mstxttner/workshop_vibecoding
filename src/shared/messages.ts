@@ -5,6 +5,7 @@ export const MESSAGES = {
   roomFull: "Salle complète (4/4)",
   roomNotFound: "Code de salle inconnu.",
   nameRequired: "Choisis un nom (1 à 16 caractères).",
+  invalidCapacity: "Choisis un nombre de joueurs entre 4 et 32.",
   notInRoom: "Tu n'es dans aucune salle.",
   notHost: "Seul l'hôte peut faire ça.",
   needFourPlayers: "Il faut quatre joueurs pour lancer la partie.",
@@ -23,3 +24,18 @@ export const MESSAGES = {
 } as const;
 
 export type MessageKey = keyof typeof MESSAGES;
+
+export function roomFullMessage(maxPlayers: number): string {
+  return `Salle complète (${maxPlayers}/${maxPlayers})`;
+}
+
+export function isRoomFullMessage(message: string): boolean {
+  return /^Salle complète \(\d+\/\d+\)$/.test(message);
+}
+
+export function needPlayersMessage(maxPlayers: number): string {
+  if (maxPlayers === 4) {
+    return MESSAGES.needFourPlayers;
+  }
+  return `Il faut ${maxPlayers} joueurs pour lancer la partie.`;
+}

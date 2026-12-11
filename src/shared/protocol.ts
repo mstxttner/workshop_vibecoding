@@ -15,9 +15,22 @@ import type { LocationId } from "./locations";
 export const PHASES = ["lobby", "hiding", "hunt", "day", "verdict"] as const;
 export type Phase = (typeof PHASES)[number];
 
+export const MIN_PLAYERS = 4;
+export const MAX_PLAYERS = 32;
+export const DEFAULT_MAX_PLAYERS = 4;
+
+export function isValidMaxPlayers(value: unknown): value is number {
+  return (
+    typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= MIN_PLAYERS &&
+    value <= MAX_PLAYERS
+  );
+}
+
 export type Role = "werewolf" | "villager";
 
-// Players are identified by their seat: "p1" to "p4".
+// Players are identified by their seat: "p1" to "p32".
 export type PlayerId = string;
 
 export const EVENTS = {
@@ -42,7 +55,7 @@ export const EVENTS = {
 export interface PublicPlayer {
   id: PlayerId;
   name: string;
-  seat: number; // 1 to 4
+  seat: number; // 1 to maxPlayers (4 to 32)
   connected: boolean;
   alive: boolean;
   isHost: boolean;
@@ -78,7 +91,8 @@ interface BaseView {
 
 export interface LobbyView extends BaseView {
   phase: "lobby";
-  canStart: boolean; // host only, four players present
+  maxPlayers: number; // configured room capacity (4 to 32)
+  canStart: boolean; // host only, all maxPlayers seats filled
 }
 
 export interface HidingView extends BaseView {
@@ -113,7 +127,7 @@ export interface DayView extends BaseView {
   clues: Clues | null; // null for the dead player
   voteDelayMs: number; // remaining discussion time on the server
   votesCast: number;
-  votersTotal: number; // living players: 3
+  votersTotal: number; // living players (maxPlayers - 1)
   yourVote: PlayerId | null;
 }
 
@@ -129,7 +143,7 @@ export interface VerdictView extends BaseView {
   bodyLocation: LocationId;
   roles: { playerId: PlayerId; role: Role }[];
   nightLocations: { playerId: PlayerId; location: LocationId }[];
-  // One entry per living voter (3), never for the victim. null = abstention.
+  // One entry per living voter, never for the victim. null = abstention.
   votes: { voterId: PlayerId; targetId: PlayerId | null }[];
 }
 
@@ -140,6 +154,8 @@ export type PlayerView = LobbyView | HidingView | HuntView | DayView | VerdictVi
 export interface CreateRoomPayload {
   name: string;
   token: string; // random per browser tab, never shown to other players
+  // Desired room capacity (integer 4 to 32); defaults to 4 when omitted.
+  maxPlayers?: number;
 }
 
 export interface JoinRoomPayload {
