@@ -104,7 +104,9 @@ during the night; Dario learns he was alone.
 
 Known side effect, accepted: during the hunt only the werewolf has to act,
 so a skip offered while one player is disconnected tells the host that this
-player is the werewolf. It only happens when the werewolf drops out.
+player is the werewolf. It only happens when the werewolf drops out. The
+reverse also holds: a player who drops out during the hunt with no skip
+offered is a villager.
 
 ## What each player can see
 
