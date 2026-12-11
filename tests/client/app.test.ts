@@ -108,4 +108,13 @@ describe("app start-up and automatic re-join (review remark on lot U)", () => {
     well?.click();
     expect(emitted).toEqual([["night:hide", { location: "well" }]]);
   });
+
+  it("keeps the seat takeover message when the server closes the connection", () => {
+    const { socket, fire } = fakeSocket();
+    startApp(root, socket, "tok-a");
+    fire("view", lobby("NEWR"));
+    fire("error", { message: MESSAGES.seatTaken });
+    fire("disconnect", "io server disconnect");
+    expect(root.querySelector("[role='alert']")?.textContent).toBe(MESSAGES.seatTaken);
+  });
 });

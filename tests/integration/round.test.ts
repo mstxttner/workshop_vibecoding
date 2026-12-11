@@ -157,9 +157,13 @@ describe("Socket.IO round", () => {
     await refused(players[victim], MESSAGES.deadCannotAct, () => {
       players[victim].socket.emit("day:vote", { targetId: ids[wolf] });
     });
-    await update(players, "day", () => {
+    const firstVote = await update(players, "day", () => {
       players[wolf].socket.emit("day:vote", { targetId: ids[companion] });
     });
+    for (const [index, view] of firstVote.entries()) {
+      expect(view.votesCast).toBe(1);
+      expect(view.yourVote).toBe(index === wolf ? ids[companion] : null);
+    }
     await refused(players[wolf], MESSAGES.alreadyDone, () => {
       players[wolf].socket.emit("day:vote", { targetId: ids[witness] });
     });
@@ -174,13 +178,14 @@ describe("Socket.IO round", () => {
       const expectedClues = clues.find(([seat]) => seat === index)?.[1];
       for (const { event, args } of player.packets) {
         const view = event === "view" ? args[0] as PlayerView : undefined;
-        if (view?.phase === "verdict") continue;
+        if (view === verdicts[index]) break;
         const payload = JSON.stringify(args);
         if (index !== wolf) expect(payload).not.toContain("werewolf");
         expect(payload).not.toMatch(/"(roles|votes|nightLocations)"\s*:/);
         expect(payload.match(/"role"\s*:/g) ?? []).toHaveLength(view ? 1 : 0);
         if (!view) continue;
         expect(view.you.id).toBe(ids[index]);
+        expect(view.you.role).toBe(view.phase === "lobby" ? null : initial[index].you.role);
         if (view.phase === "hiding" || view.phase === "hunt") {
           expect(view.players.filter(({ id }) => id !== ids[index]).map(({ location }) => location))
             .toEqual([null, null, null]);
