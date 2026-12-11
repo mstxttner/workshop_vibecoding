@@ -41,11 +41,19 @@ export function startApp(
 ): void {
   let inRoom = false;
   let rejoining = getSavedRoom() !== null;
+  let waitingForServer = false;
   let currentView: PlayerView | null = null;
   let scene: VillageScene | null = null;
   let roundPanel: HTMLElement | null = null;
   let roundError: HTMLParagraphElement | null = null;
   let sceneFailed = false;
+
+  // Only one room action is sent at a time; further clicks wait for the server's reply.
+  function sendAction(send: () => void): void {
+    if (waitingForServer) return;
+    waitingForServer = true;
+    send();
+  }
 
   function disposeScene(): void {
     if (scene) {
@@ -89,11 +97,13 @@ export function startApp(
             if (!currentView) return;
             const action = actionForLocationClick(currentView, location);
             if (!action) return;
-            if (action.event === EVENTS.client.hide) {
-              socket.emit(EVENTS.client.hide, action.payload);
-            } else {
-              socket.emit(EVENTS.client.move, action.payload);
-            }
+            sendAction(() => {
+              if (action.event === EVENTS.client.hide) {
+                socket.emit(EVENTS.client.hide, action.payload);
+              } else {
+                socket.emit(EVENTS.client.move, action.payload);
+              }
+            });
           },
         });
       } catch {
@@ -111,6 +121,7 @@ export function startApp(
   function showHome(): void {
     disposeScene();
     inRoom = false;
+    waitingForServer = false;
     currentView = null;
     root.classList.remove("round-screen");
     renderHome(root, {
@@ -141,6 +152,7 @@ export function startApp(
     currentView = view;
     inRoom = true;
     rejoining = false;
+    waitingForServer = false;
     const me = view.players.find((player) => player.id === view.you.id);
     if (me) {
       saveRoom(view.code, me.name);
@@ -149,9 +161,7 @@ export function startApp(
     if (view.phase === "lobby") {
       disposeScene();
       renderLobby(root, view, {
-        onStart: () => {
-          socket.emit(EVENTS.client.startRound);
-        },
+        onStart: () => sendAction(() => socket.emit(EVENTS.client.startRound)),
       });
     } else {
       const panel = mountRoundLayout();
@@ -161,15 +171,16 @@ export function startApp(
       }
       scene?.update(view);
       renderRound(panel, view, {
-        onHide: (location) => socket.emit(EVENTS.client.hide, { location }),
-        onHunt: (victimId) => socket.emit(EVENTS.client.hunt, { victimId }),
-        onVote: (targetId) => socket.emit(EVENTS.client.vote, { targetId }),
-        onSkip: () => socket.emit(EVENTS.client.skip),
+        onHide: (location) => sendAction(() => socket.emit(EVENTS.client.hide, { location })),
+        onHunt: (victimId) => sendAction(() => socket.emit(EVENTS.client.hunt, { victimId })),
+        onVote: (targetId) => sendAction(() => socket.emit(EVENTS.client.vote, { targetId })),
+        onSkip: () => sendAction(() => socket.emit(EVENTS.client.skip)),
       });
     }
   });
 
   socket.on(EVENTS.server.error, ({ message }) => {
+    waitingForServer = false;
     const roomGone = message === MESSAGES.roomNotFound || message === MESSAGES.roomFull;
     if (rejoining || message === MESSAGES.seatTaken || (inRoom && roomGone)) {
       // The saved seat is gone or taken over: forget it and let the player start again.

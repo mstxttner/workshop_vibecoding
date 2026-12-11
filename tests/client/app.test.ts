@@ -270,7 +270,7 @@ describe("app start-up and automatic re-join (review remark on lot U)", () => {
       if (player.id === "p4") return { ...player, connected: false };
       return player;
     });
-    fire("view", {
+    const dayView: DayView = {
       code: "KXQR",
       phase: "day",
       you: { id: "p1", role: "werewolf", alive: true, location: "well" },
@@ -282,7 +282,8 @@ describe("app start-up and automatic re-join (review remark on lot U)", () => {
       votesCast: 0,
       votersTotal: 3,
       yourVote: null,
-    } satisfies DayView);
+    };
+    fire("view", dayView);
     expect(buttonLabels(root)).toEqual([
       "Voter contre Chloe",
       "Voter contre Dario",
@@ -290,6 +291,7 @@ describe("app start-up and automatic re-join (review remark on lot U)", () => {
     ]);
     clickButton(root, "Voter contre Chloe");
     expect(emitted.splice(0)).toEqual([["day:vote", { targetId: "p3" }]]);
+    fire("view", { ...dayView, votesCast: 1, yourVote: "p3" });
     clickButton(root, "Passer les joueurs absents");
     expect(emitted.splice(0)).toEqual([["host:skip"]]);
 
