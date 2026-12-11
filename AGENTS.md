@@ -207,3 +207,13 @@ The full rules, with what each player sees in each phase, are in
   departs from the workshop rule that the human keeps the keys of `main`
   and is logged for RETRO.md (origin: Matheo during step 0: "fait auto le
   merge sur main quand t'es bien sur").
+- 2026-12-11: the session token lives in `sessionStorage` (one per tab), not
+  `localStorage`: four tabs of one browser must be four players for the demo;
+  a reload keeps the seat, closing the tab loses it (origin: Claude while
+  planning step 1, confirmed by the contract review).
+- 2026-12-11: at the start of the day every living player stands at their
+  seat location, so `players[].location` never leaks the hiding spots
+  (origin: fresh contract review by Antigravity, remark 1).
+- 2026-12-11: `@types/node` is allowed and pinned to Node 22, the CI version
+  (origin: Claude needed Node types for the compiler; the contract review
+  noticed the version gap).
