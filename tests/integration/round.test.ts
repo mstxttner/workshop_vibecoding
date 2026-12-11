@@ -402,4 +402,24 @@ describe("Socket.IO round", () => {
       role: initial[2].you.role!,
     });
   });
+
+  it("refuses round events with notInRoom when the socket is not in any room", async () => {
+    const outsider = await connect();
+    const emit = outsider.socket.emit.bind(outsider.socket) as (event: string, payload?: unknown) => void;
+    const roundEvents = [
+      ["round:start", undefined],
+      ["night:hide", { location: "well" }],
+      ["night:hunt", { victimId: "p2" }],
+      ["day:move", { location: "forge" }],
+      ["day:vote", { targetId: "p2" }],
+      ["host:skip", undefined],
+    ] as const;
+
+    for (const [event, payload] of roundEvents) {
+      await refused(outsider, MESSAGES.notInRoom, () => {
+        if (payload === undefined) emit(event);
+        else emit(event, payload);
+      });
+    }
+  });
 });
