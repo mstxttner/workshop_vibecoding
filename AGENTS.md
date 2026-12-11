@@ -56,7 +56,7 @@ The full rules, with what each player sees in each phase, are in
 
 - Language: TypeScript everywhere, Node.js 22 or newer (developed on 26).
 - Allowed libraries: `socket.io` and `socket.io-client` (rooms, reconnection),
-  `three` (3D), `vite` (client dev server and build), `vitest` (tests),
+  `three` and `@types/three` (3D), `vite` (client dev server and build), `vitest` (tests),
   `typescript`, `@types/node` (Node types for the compiler), `jsdom` (DOM
   for client tests), `tsx` (run the server in dev). Ask before adding any other
   dependency and check its licence.
@@ -233,3 +233,7 @@ The full rules, with what each player sees in each phase, are in
   line; they go out under Matheo's git identity. Who did what stays recorded
   in RETRO.md and docs/preuves.md (origin: Matheo, "tu mets pas en co
   author, fais comme si t'étais moi").
+- 2026-12-11: `@types/three` joins the allowed list, same version as
+  `three` (0.187.0), MIT licence (origin: the 3D scene lot added it; the
+  fresh review asked for an explicit approval, given by Claude as
+  orchestrator).
