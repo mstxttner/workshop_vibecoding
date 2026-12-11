@@ -95,8 +95,9 @@ export function startApp(root: HTMLElement, socket: AppSocket, token: string): v
     showError(root, "Impossible de joindre le serveur.");
   });
 
-  socket.on("disconnect", () => {
-    if (inRoom) {
+  socket.on("disconnect", (reason) => {
+    // The server already explained why it replaced this tab's connection.
+    if (inRoom && reason !== "io server disconnect") {
       showError(root, "Connexion perdue, reconnexion en cours...");
     }
   });
