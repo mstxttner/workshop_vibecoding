@@ -1,0 +1,50 @@
+#!/bin/sh
+# Git pre-push hook: the mechanical guard for every agent and human.
+# Enabled by `git config core.hooksPath .githooks` (npm install does it).
+#
+# Git gives one line per pushed ref on stdin:
+#   <local ref> <local sha> <remote ref> <remote sha>
+# Refused: any push or deletion of main or dev, and any push that rewrites
+# a remote branch (force push). Exit code 1 cancels the whole push.
+
+status=0
+
+is_zero() {
+  case "$1" in
+    *[!0]*) return 1 ;;
+    *) return 0 ;;
+  esac
+}
+
+refuse() {
+  echo "Bloqué par le hook pre-push : $1. Passer par une branche et une PR (voir AGENTS.md)." >&2
+  status=1
+}
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  branch=${remote_ref#refs/heads/}
+
+  case "$branch" in
+    main | dev)
+      if is_zero "$local_sha"; then
+        refuse "pas de suppression de $branch"
+      else
+        refuse "pas de push direct vers $branch"
+      fi
+      continue
+      ;;
+  esac
+
+  # New branch or deletion of a feature branch: nothing is rewritten.
+  if is_zero "$remote_sha" || is_zero "$local_sha"; then
+    continue
+  fi
+
+  if ! git cat-file -e "$remote_sha" 2>/dev/null; then
+    refuse "$branch a changé sur le dépôt distant, faire git fetch d'abord"
+  elif ! git merge-base --is-ancestor "$remote_sha" "$local_sha"; then
+    refuse "pas de push forcé sur $branch"
+  fi
+done
+
+exit $status
