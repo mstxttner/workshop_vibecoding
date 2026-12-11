@@ -126,3 +126,78 @@ Score: 6 main remarks, 5 right, 1 rejected after checking the library code.
 
 Red after the widened tests: `tsc` errors on the three messages and
 `bodyLocation`, `Tests 1 failed | 8 passed (9)`. Green: `Tests 49 passed (49)`.
+
+## Step 1: lobby of four (2026-12-11)
+
+Two lots in parallel worktrees, built against the merged contract.
+
+| Lot | Author | Red | Green |
+|---|---|---|---|
+| Server (`rooms.ts`, `socket.ts`, Vite plugin) | Codex gpt-6.2-sol, high | `Test Files 2 failed (2)`, server modules missing | `56 passed` |
+| Client (`lobby.ts`, `session.ts`, `main.ts`) | Antigravity gemini-4-neon, high | `tsc` TS2307, lobby and session missing | `56 passed` |
+
+Integration: both lots conflicted on `package.json` (the server lot started
+before `@types/node` was pinned to 22). Resolved by hand; `npm audit`: 0.
+
+### Done when, checked on the real dev server
+
+Five Socket.IO clients against `npx vite` (script kept out of the repo):
+
+```
+Alice salle EWSZ, 4 places, moi=p1, canStart=true
+Bruno salle EWSZ, 4 places, moi=p2, canStart=false
+Chloe salle EWSZ, 4 places, moi=p3, canStart=false
+Dario salle EWSZ, 4 places, moi=p4, canStart=false
+Emma ERREUR: Salle complète (4/4)
+token visible dans une vue ? false
+```
+
+The five-tab check by hand is Matheo's. Open each tab independently: a
+duplicated tab copies `sessionStorage` and takes the same seat over.
+
+### Fresh reviews
+
+| Lot | Reviewer | Remarks | Outcome |
+|---|---|---|---|
+| Server | Antigravity claude-opus-5-5 | Nothing blocking; 3 to fix (seat-takeover test passed without the takeover, replaced socket closed silently, malformed payloads untested), 5 suggestions | All right. Red `3 failed / 6 passed (9)`, then green; `seatTaken` message added; token bounded; codes trimmed and upper-cased; `ws` override documented; unused `tsx` dropped |
+| Client | Codex gpt-6.2-sol, medium | 1 blocking (merge conflict), 3 to fix (re-join race, `jsdom` not allowed, vulnerable `ws` in its lock), 2 suggestions | All right. The race is fixed through `app.ts` with an injected socket (red: module missing, then green); `jsdom` allowed, Node minimum raised to 22.22.2 |
+
+## Step 2: round rules and acceptance tests (in progress)
+
+### A lot hit a provider limit
+
+The independent acceptance-test lot (Antigravity claude-opus-5-5) stopped
+with "5-hour third-party usage limit reached. Resets in 4h54m35s", although
+the weekly quota still showed 97.6 % left: the 5-hour window was the binding
+one. Its 698-line test file was left uncommitted in its worktree. The
+orchestrator ran it red (`tsc` TS2307, no round module on that branch),
+committed it as is with its origin, and pushed it. No reassignment needed.
+
+### Independent tests against the implementation
+
+The rules lot (Codex) never saw those tests. Merged together: `99 passed`,
+all 32 acceptance tests green on the first run. Mutation checks, each bug
+injected by hand in `round.ts` then reverted:
+
+| Injected bug | Acceptance tests |
+|---|---|
+| Villagers receive every hiding spot during the hunt | 2 failed |
+| A tie eliminates the first leader | 2 failed |
+| A second vote is accepted | 1 failed |
+
+### Fresh review of the rules lot (Antigravity claude-opus-5-5)
+
+Nothing blocking; 2 to fix (the skipped-hunt test would pass with a naive
+draw that can pick the werewolf; leak tests only looked at the top level and
+compared clues to `cluesFor` itself), 7 suggestions. Red
+`4 failed / 21 passed (25)`; three hardened tests passed at once and now
+prove rules the old tests left open; then green `74 passed`. One old test
+expected the behaviour the review called wrong (`cannotSkip` during the
+verdict) and was updated to `wrongPhase`.
+
+### Fresh review of the round panels (Codex gpt-6.2-sol, medium)
+
+Nothing blocking; right: same-name players gave identical buttons, two
+tests passed on missing content (`every()` on an empty list, two reveal
+lines out of four), place phrases. Red `6 failed / 21 passed (27)`, then
+green.
