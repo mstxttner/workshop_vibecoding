@@ -111,8 +111,12 @@ export function attachGame(httpServer: HttpServer | Http2SecureServer) {
     action: (round: Round, playerId: PlayerId, context: ViewContext) => Result,
   ): void {
     const membership = memberships.get(socket);
-    const room = membership?.gameRoom.room;
-    if (!membership || !room?.round || room.hostId === null) {
+    if (!membership) {
+      socket.emit(EVENTS.server.error, { message: MESSAGES.notInRoom });
+      return;
+    }
+    const room = membership.gameRoom.room;
+    if (!room.round || room.hostId === null) {
       socket.emit(EVENTS.server.error, { message: MESSAGES.wrongPhase });
       return;
     }
@@ -167,8 +171,12 @@ export function attachGame(httpServer: HttpServer | Http2SecureServer) {
 
     socket.on(EVENTS.client.startRound, (...args: unknown[]) => {
       const membership = memberships.get(socket);
-      const room = membership?.gameRoom.room;
-      if (!membership || !room || room.phase !== "lobby") {
+      if (!membership) {
+        socket.emit(EVENTS.server.error, { message: MESSAGES.notInRoom });
+        return;
+      }
+      const room = membership.gameRoom.room;
+      if (room.phase !== "lobby") {
         socket.emit(EVENTS.server.error, { message: MESSAGES.wrongPhase });
         return;
       }
