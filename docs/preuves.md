@@ -62,6 +62,38 @@ The passing test is the allowed case (feature branch push). Green after
 Tests  35 passed (35)
 ```
 
+### Fresh review (Codex gpt-6.2-sol, high, new T3 thread, read-only)
+
+Summary line reported by the reviewer: `Tests  35 passed (35)`.
+
+| Remark | Verdict | Outcome |
+|---|---|---|
+| B1: a bare push can reach `main` through the upstream config; `-C dir` ignored | Right | Red tests, then `fix:` commit (hook reads `branch.<name>.merge` and applies `-C`) |
+| B2: a program reading the env file by itself escapes the hook | Right about the limit, disagree on "blocking" | Documented as a known limit; no secret lives in the repo, and a command-text hook cannot see inside programs |
+| `git check-ignore` and `echo` on the env file blocked | Right | Red tests, then fixed |
+| `Read(./.env.*)` also denied the example file | Right | Deny list narrowed to the real env files |
+| Pre-push tests: no fast-forward update case, silent setup failures, remote ref not checked after a refusal | Right | Tests added; setup now throws on failure |
+| Declare Node `>=22.12.0` | Right | `engines` added |
+
+Score: 6 remarks, 5 right, 1 right but over-ranked. 0 wrong.
+
+Red after the new tests: `Tests  4 failed | 36 passed (40)`. Green after the
+fixes: `Tests  40 passed (40)`.
+
+### The hook blocked the agent itself, wrongly
+
+While fixing the review, the agent ran a Python heredoc that merely
+contained the text of the deny rule for the env file. The hook read the
+heredoc body as words and blocked it:
+
+```
+PreToolUse:Bash hook error: [...garde-git.py]: Bloqué par le hook garde-git : pas de lecture de fichier .env ("deny": ["Read(./.env)", "Read(./.env.*)"],). Passer par une branche et une PR (voir AGENTS.md).
+```
+
+A false positive, exactly the workshop's warning about patterns that are too
+broad. Kept as is (the cost is low: write the script to a file) and
+documented in the hook.
+
 ### Plan
 
 - Plan v1 (steps 0 and 1) was approved with "go" without a correction.
