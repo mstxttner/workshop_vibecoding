@@ -17,14 +17,14 @@ English; every text shown to players is in French.
 
 - Go fast; use as many agents in worktrees as useful ("fais autant d'agents
   qu'il faut en worktree"), within quotas.
-- You may merge PRs into `dev` and `dev` into `main` yourself, only when
-  `npm test`, the CI check `test` and a fresh-session review are green and
-  handled.
+- You may merge PRs into `dev` and `dev` into `main` yourself when
+  `npm test` and all four required CI checks are green and a fresh-session
+  review has been handled.
 - No `Co-Authored-By` and no "Generated with" line in commits or PRs; commits
   go out under Matheo's git identity. Who did what is recorded in RETRO.md and
   docs/preuves.md instead.
 - Never force push. Never push to `main` or `dev` directly (both are protected
-  on GitHub: PR required, check `test` required, admins included; merge
+  on GitHub: PR and all four checks required, admins included; merge
   commits only, history preserved).
 - Many small Conventional Commits; failing test first, keep its real output;
   a PR readable in five minutes (split big lots).
@@ -169,8 +169,9 @@ merges) and about 187 green tests.
    the four checks are green.
 2. Step 4 remote play: `npm run dev`, then `cloudflared tunnel --url
    http://localhost:<port Vite prints>`; give Matheo the trycloudflare URL;
-   he joins from his phone while tabs on the Mac fill the other seats; play a
-   full round. Record what he reports (phone model/browser) in
+   he joins from his phone while tabs on the Mac fill the other seats. Open
+   the public URL in at least one Mac tab too, then play a full round. Record
+   the phone model and browser, the desktop browser, and the result in
    `docs/preuves.md`. Stop the tunnel afterwards.
 3. Matheo should also check by hand: five tabs for step 1, four tabs for
    step 3 (open tabs independently, not duplicated).
