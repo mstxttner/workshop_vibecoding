@@ -96,6 +96,9 @@ during the night; Dario learns he was alone.
 - The round waits for them; the host can skip them (see "Host skip").
 - If the host is disconnected, the next connected player in seat order gets
   the host controls.
+- While the round has not reached the verdict, the room stays alive even if
+  every player disconnects; the first player who comes back gets the host
+  controls. Rooms in the lobby or at the verdict are deleted when empty.
 
 ## Host skip
 
