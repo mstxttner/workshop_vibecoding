@@ -465,6 +465,7 @@ export function characterSignature(slot: CharacterSlot): string {
 export function buildCharacterVisual(slot: CharacterSlot, initialPos: THREE.Vector3): CharacterVisual {
   const group = new THREE.Group();
   group.position.copy(initialPos);
+  group.userData.playerId = slot.playerId;
 
   const color = slot.lying ? VICTIM_COLOR : seatColor(slot.seat);
   const bodyMaterial = flatMaterial(color, {

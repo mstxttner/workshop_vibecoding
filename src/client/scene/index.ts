@@ -3,7 +3,13 @@
 import * as THREE from "three";
 import { LOCATION_IDS, type LocationId } from "../../shared/locations";
 import type { PlayerView } from "../../shared/protocol";
-import { characterPosition, characterSlots, lightingFor } from "./layout";
+import {
+  characterPosition,
+  characterSlots,
+  lightingFor,
+  resolveHitLocation,
+  type SceneHit,
+} from "./layout";
 import {
   buildCharacterVisual,
   buildLandmark,
@@ -23,12 +29,15 @@ export interface VillageScene {
   dispose(): void;
 }
 
-// Walk up an intersected object's ancestry to find which landmark was hit.
-function findLocationId(obj: THREE.Object3D | null): LocationId | null {
+// Walk up an intersected object's ancestry to identify a character or landmark hit.
+function findSceneHit(obj: THREE.Object3D | null): SceneHit | null {
   let current: THREE.Object3D | null = obj;
   while (current) {
+    if (typeof current.userData.playerId === "string") {
+      return { kind: "player", playerId: current.userData.playerId };
+    }
     if (typeof current.userData.locationId === "string") {
-      return current.userData.locationId as LocationId;
+      return { kind: "location", locationId: current.userData.locationId as LocationId };
     }
     current = current.parent;
   }
@@ -94,6 +103,7 @@ export function createVillageScene(
   const characters = new Map<string, CharacterVisual>();
 
   let currentPointLightScale = initialLighting.pointLightScale;
+  let currentView: PlayerView | null = null;
   let hoveredLocation: LocationId | null = null;
   let cameraDistance = 18;
   let disposed = false;
@@ -123,10 +133,10 @@ export function createVillageScene(
     pointerNdc.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
 
     raycaster.setFromCamera(pointerNdc, camera);
-    const hits = raycaster.intersectObjects(landmarkGroups, true);
+    const hits = raycaster.intersectObjects([...landmarkGroups, charactersRoot], true);
     for (const hit of hits) {
-      const id = findLocationId(hit.object);
-      if (id) return id;
+      const location = resolveHitLocation(findSceneHit(hit.object), currentView);
+      if (location) return location;
     }
     return null;
   }
@@ -244,6 +254,7 @@ export function createVillageScene(
 
   function update(view: PlayerView): void {
     if (disposed) return;
+    currentView = view;
 
     // 1. Apply lighting for the current phase
     const preset = lightingFor(view.phase);

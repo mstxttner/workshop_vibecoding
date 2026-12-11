@@ -33,6 +33,10 @@ export interface LightingPreset {
   pointLightScale: number;
 }
 
+export type SceneHit =
+  | { kind: "location"; locationId: LocationId }
+  | { kind: "player"; playerId: PlayerId };
+
 // Four landmarks arranged in a diamond around the village square so no building
 // or floating label visually blocks another landmark or its characters.
 const LOCATION_POSITIONS: Record<LocationId, Vec3> = {
@@ -181,4 +185,23 @@ export function characterSlots(view: PlayerView): CharacterSlot[] {
   }
 
   return slots;
+}
+
+// Resolve a raycast hit (either a landmark or a character) to the location
+// it stands at in the current view. A character with a null location is not clickable.
+export function resolveHitLocation(
+  hit: SceneHit | null,
+  view: PlayerView | null,
+): LocationId | null {
+  if (!hit) {
+    return null;
+  }
+  if (hit.kind === "location") {
+    return hit.locationId;
+  }
+  if (!view) {
+    return null;
+  }
+  const slot = characterSlots(view).find((s) => s.playerId === hit.playerId);
+  return slot ? slot.location : null;
 }
