@@ -268,6 +268,10 @@ export function createVillageScene(
 
       if (existing && existing.signature === sig) {
         existing.target.copy(targetVec);
+        if (slot.lying) {
+          // A body never walks: snap immediately so it can never slide.
+          existing.group.position.copy(targetVec);
+        }
       } else {
         // Snap immediately for new characters or a newly lying corpse so bodies do not slide.
         const startPos = existing && !slot.lying ? existing.group.position.clone() : targetVec;

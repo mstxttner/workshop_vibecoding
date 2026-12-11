@@ -42,14 +42,19 @@ const LOCATION_POSITIONS: Record<LocationId, Vec3> = {
   mill: { x: 0, y: 0, z: -4.8 },
 };
 
-// Offsets around a landmark, placed toward the camera (+z) and sides so
-// up to four figures never overlap each other or hide behind a building.
+// Offsets around a landmark for living characters, placed toward the camera (+z)
+// and sides so up to four figures never overlap each other or hide behind a building.
 const SLOT_OFFSETS: readonly Vec3[] = [
-  { x: -1.1, y: 0, z: 1.75 },
-  { x: 1.1, y: 0, z: 1.75 },
-  { x: -2.0, y: 0, z: 0.55 },
-  { x: 2.0, y: 0, z: 0.55 },
+  { x: -1.3, y: 0, z: 1.55 },
+  { x: 1.3, y: 0, z: 1.55 },
+  { x: -2.05, y: 0, z: 0.35 },
+  { x: 2.05, y: 0, z: 0.35 },
 ];
+
+// Dedicated fixed slot for the victim's body in front of the landmark so it
+// never shifts when survivors arrive or leave the same location.
+export const BODY_SLOT_INDEX = -1;
+const BODY_SLOT_OFFSET: Vec3 = { x: 0, y: 0, z: 2.25 };
 
 // Fixed high-contrast colours per seat (1 to 4) on a dark blue square.
 export const SEAT_COLORS: readonly number[] = [
@@ -100,6 +105,9 @@ export function locationPosition(id: LocationId): Vec3 {
 }
 
 export function slotOffset(offsetIndex: number): Vec3 {
+  if (offsetIndex === BODY_SLOT_INDEX) {
+    return { x: BODY_SLOT_OFFSET.x, y: BODY_SLOT_OFFSET.y, z: BODY_SLOT_OFFSET.z };
+  }
   if (offsetIndex >= 0 && offsetIndex < SLOT_OFFSETS.length) {
     const offset = SLOT_OFFSETS[offsetIndex];
     return { x: offset.x, y: offset.y, z: offset.z };
@@ -152,8 +160,13 @@ export function characterSlots(view: PlayerView): CharacterSlot[] {
       continue;
     }
 
-    const offsetIndex = counts[location] ?? 0;
-    counts[location] = offsetIndex + 1;
+    let offsetIndex: number;
+    if (isVictim) {
+      offsetIndex = BODY_SLOT_INDEX;
+    } else {
+      offsetIndex = counts[location] ?? 0;
+      counts[location] = offsetIndex + 1;
+    }
 
     slots.push({
       playerId: player.id,

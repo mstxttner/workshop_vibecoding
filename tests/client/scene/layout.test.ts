@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LOCATION_IDS } from "../../../src/shared/locations";
+import { LOCATION_IDS, type LocationId } from "../../../src/shared/locations";
 import type {
   DayView,
   HidingView,
@@ -192,12 +192,7 @@ describe("scene layout", () => {
 
   it("keeps the victim body at fixed coordinates when survivors arrive or leave", () => {
     const buildDay = (
-      locations: [
-        PublicPlayer["location"],
-        PublicPlayer["location"],
-        PublicPlayer["location"],
-        PublicPlayer["location"],
-      ],
+      locations: [LocationId, LocationId, LocationId, LocationId],
     ): DayView => ({
       phase: "day",
       code: "ABCD",
