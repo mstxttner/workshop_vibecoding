@@ -18,6 +18,7 @@ export const MESSAGES = {
   notWerewolf: "Seul le loup-garou peut chasser.",
   alreadyInRoom: "Tu es déjà dans une salle.",
   invalidRequest: "Demande invalide.",
+  seatTaken: "Ta place a été reprise dans un autre onglet.",
 } as const;
 
 export type MessageKey = keyof typeof MESSAGES;
